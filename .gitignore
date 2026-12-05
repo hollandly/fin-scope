@@ -1,0 +1,30 @@
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 本地数据（含公司财务，禁止提交）
+data/db/*.db
+data/db/*.db-wal
+data/db/*.db-shm
+data/raw/*
+data/exported/*
+!data/raw/.gitkeep
+!data/exported/.gitkeep
+
+# 敏感配置
+.env
+*.local.yaml
+
+# Streamlit 运行时
+.streamlit/credentials.toml
+
+# 系统文件
+.DS_Store
+*.log

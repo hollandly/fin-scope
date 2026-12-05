@@ -1,0 +1,39 @@
+"""财报分析系统 · 多页面入口。"""
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import streamlit as st
+from theme import inject_css
+from storage.db import init_db
+
+st.set_page_config(page_title="FinScope 财报分析", page_icon="📊", layout="wide",
+                   initial_sidebar_state="expanded")
+inject_css()
+init_db()
+
+PAGES_DIR = Path(__file__).parent / "pages"
+
+pg = st.navigation([
+    st.Page(PAGES_DIR / "01_overview.py", title="总览", icon=":material/dashboard:"),
+    st.Page(PAGES_DIR / "02_data.py", title="数据管理", icon=":material/database:"),
+    st.Page(PAGES_DIR / "03_trends.py", title="趋势分析", icon=":material/trending_up:"),
+    st.Page(PAGES_DIR / "04_peers.py", title="同行对比", icon=":material/groups:"),
+    st.Page(PAGES_DIR / "05_dupont.py", title="杜邦分解", icon=":material/account_tree:"),
+    st.Page(PAGES_DIR / "06_alerts.py", title="预警中心", icon=":material/warning:"),
+    st.Page(PAGES_DIR / "07_ai.py", title="AI 解读", icon=":material/auto_awesome:"),
+    st.Page(PAGES_DIR / "08_health.py", title="健康评分", icon=":material/monitor_heart:"),
+])
+
+# 侧边栏底部状态
+with st.sidebar:
+    st.divider()
+    from storage.db import connect
+    conn = connect()
+    n = conn.execute("SELECT COUNT(*) FROM financial_facts").fetchone()[0]
+    e = conn.execute("SELECT COUNT(DISTINCT entity_id) FROM financial_facts").fetchone()[0]
+    conn.close()
+    st.caption(f"● 本地数据库 · {e} 个主体 · {n} 条事实")
+
+pg.run()

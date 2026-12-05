@@ -1,0 +1,88 @@
+# 标准科目体系：所有数据源的科目名都映射到这里的 standard key
+standard_accounts:
+  revenue: 营业收入
+  operating_cost: 营业成本
+  gross_profit: 毛利润
+  operating_profit: 营业利润
+  total_profit: 利润总额
+  net_income: 净利润
+  interest_expense: 利息费用
+
+  cash: 货币资金
+  accounts_receivable: 应收账款
+  inventory: 存货
+  current_assets: 流动资产合计
+  total_assets: 资产总计
+  current_liabilities: 流动负债合计
+  total_liabilities: 负债合计
+  total_equity: 所有者权益合计
+
+  operating_cash_flow: 经营活动现金流净额
+  capex: 购建固定资产等支付的现金
+
+# A 股科目映射（AkShare 报表原始科目名 → 标准科目）
+a_share:
+  营业总收入: revenue
+  营业收入: revenue
+  营业成本: operating_cost
+  营业总成本: operating_cost
+  毛利润: gross_profit
+  营业利润: operating_profit
+  利润总额: total_profit
+  净利润: net_income
+  归属于母公司所有者的净利润: net_income
+  利息费用: interest_expense
+  货币资金: cash
+  应收账款: accounts_receivable
+  存货: inventory
+  流动资产合计: current_assets
+  资产总计: total_assets
+  流动负债合计: current_liabilities
+  负债合计: total_liabilities
+  所有者权益合计: total_equity
+  股东权益合计: total_equity
+  所有者权益(或股东权益)合计: total_equity
+  归属于母公司所有者权益合计: total_equity
+  归属于母公司股东权益合计: total_equity
+  经营活动产生的现金流量净额: operating_cash_flow
+  购建固定资产、无形资产和其他长期资产支付的现金: capex
+  购建固定资产、无形资产和其他长期资产所支付的现金: capex
+
+# 港股科目映射（常见中英文科目名 → 标准科目）
+hk_share:
+  Revenue: revenue
+  收入: revenue
+  收益: revenue
+  Turnover: revenue
+  Cost of sales: operating_cost
+  销售成本: operating_cost
+  Gross profit: gross_profit
+  毛利: gross_profit
+  Operating profit: operating_profit
+  经营溢利: operating_profit
+  Profit for the year: net_income
+  年度溢利: net_income
+  Profit attributable to owners: net_income
+  Cash and cash equivalents: cash
+  现金及现金等价物: cash
+  Trade receivables: accounts_receivable
+  应收账款: accounts_receivable
+  Inventories: inventory
+  存货: inventory
+  Total current assets: current_assets
+  流动资产总值: current_assets
+  Total assets: total_assets
+  资产总值: total_assets
+  Total current liabilities: current_liabilities
+  流动负债总值: current_liabilities
+  Total liabilities: total_liabilities
+  负债总值: total_liabilities
+  Total equity: total_equity
+  权益总额: total_equity
+  Net cash from operating activities: operating_cash_flow
+  经营活动所得现金净额: operating_cash_flow
+  Purchase of property, plant and equipment: capex
+  购置物业厂房及设备: capex
+
+# 自有财务 Excel 科目映射（用户按自己的账目科目补充）
+internal: {}

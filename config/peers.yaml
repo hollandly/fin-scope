@@ -1,0 +1,10 @@
+# 同行分组：港股用代码，自有财务用 entity_id
+groups:
+  a_share Liquor: ["600519", "000858", "000568", "002304"]
+  hk_share Tech: ["00700", "09988", "03690", "01810"]
+  internal: []
+
+base_currency: CNY
+fx:
+  HKD_CNY: 0.92
+  USD_CNY: 7.20

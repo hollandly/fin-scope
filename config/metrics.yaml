@@ -1,0 +1,106 @@
+# 指标公式配置：表达式基于标准科目名 + 同族指标名，由 pandas.eval 计算
+# category: 盈利能力 / 偿债能力 / 营运能力 / 成长能力 / 现金流
+
+metrics:
+  gross_margin:
+    name: 毛利率
+    category: 盈利能力
+    expr: "gross_profit / revenue"
+    format: percent
+  net_margin:
+    name: 净利率
+    category: 盈利能力
+    expr: "net_income / revenue"
+    format: percent
+  roe:
+    name: 净资产收益率 ROE
+    category: 盈利能力
+    expr: "net_income / total_equity"
+    format: percent
+  roa:
+    name: 总资产收益率 ROA
+    category: 盈利能力
+    expr: "net_income / total_assets"
+    format: percent
+
+  current_ratio:
+    name: 流动比率
+    category: 偿债能力
+    expr: "current_assets / current_liabilities"
+    format: ratio
+  debt_ratio:
+    name: 资产负债率
+    category: 偿债能力
+    expr: "total_liabilities / total_assets"
+    format: percent
+  interest_coverage:
+    name: 利息保障倍数
+    category: 偿债能力
+    expr: "operating_profit / interest_expense"
+    format: ratio
+
+  receivable_turnover:
+    name: 应收账款周转率
+    category: 营运能力
+    expr: "revenue / accounts_receivable"
+    format: ratio
+  inventory_turnover:
+    name: 存货周转率
+    category: 营运能力
+    expr: "operating_cost / inventory"
+    format: ratio
+  asset_turnover:
+    name: 总资产周转率
+    category: 营运能力
+    expr: "revenue / total_assets"
+    format: ratio
+
+  revenue_yoy:
+    name: 营收同比增长
+    category: 成长能力
+    expr: "revenue / revenue__yoy - 1"
+    format: percent
+  receivable_yoy:
+    name: 应收同比增长
+    category: 成长能力
+    expr: "accounts_receivable / accounts_receivable__yoy - 1"
+    format: percent
+  net_income_yoy:
+    name: 净利同比增长
+    category: 成长能力
+    expr: "net_income / net_income__yoy - 1"
+    format: percent
+
+  cash_quality:
+    name: 净现比（经营现金流/净利润）
+    category: 现金流
+    expr: "operating_cash_flow / net_income"
+    format: ratio
+  fcf:
+    name: 自由现金流
+    category: 现金流
+    expr: "operating_cash_flow - capex"
+    format: money
+
+# 杜邦分解
+dupont:
+  roe: "net_margin * asset_turnover * equity_multiplier"
+  components:
+    - net_margin
+    - asset_turnover
+    - equity_multiplier
+
+# 异常检测规则（规则化，不依赖 AI）
+anomalies:
+  - id: cash_profit_divergence
+    desc: 净现比低于 0.5，净利润含金量偏低
+    expr: "cash_quality < 0.5"
+  - id: receivable_faster_than_revenue
+    desc: 应收增速高于营收增速 20 个百分点以上
+    expr: "receivable_yoy - revenue_yoy > 0.2"
+  - id: high_leverage
+    desc: 资产负债率超过 70%
+    expr: "debt_ratio > 0.7"
+  - id: margin_drop
+    desc: 毛利率同比下降超过 5 个百分点
+    expr: "gross_margin__yoy_diff < -0.05"
