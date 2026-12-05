@@ -93,9 +93,15 @@ if st.button("生成 AI 通俗解读", type="primary"):
     for r in CFG.get("anomalies", []):
         if flags.get(r["id"]) == True:
             alerts.append(r["desc"])
-    with st.spinner("AI 正在用大白话解读..."):
+    # 近 8 期历史，让 AI 能讲"变化的故事"
+    hist_keys = ["period", "revenue", "net_income", "gross_margin", "net_margin", "roe",
+                 "debt_ratio", "cash_quality", "revenue_yoy", "net_income_yoy"]
+    history = sub.tail(8)[[c for c in hist_keys if c in sub.columns]].to_dict("records")
+
+    with st.spinner("AI 正在详细解读（1500-2500 字，约需 1-3 分钟）..."):
         try:
-            out = review_plain(entity, period, metrics, alerts, report, backend=backend, model=model)
+            out = review_plain(entity, period, metrics, alerts, report,
+                               backend=backend, model=model, history=history)
             st.markdown("---")
             st.markdown(out)
             conn = connect()

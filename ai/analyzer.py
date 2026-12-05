@@ -16,7 +16,8 @@ def _load_prompt(plain: bool = False) -> str:
     return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
-def build_context(entity_id: str, period: str, metrics: dict, anomalies: list[str], texts: str = "") -> str:
+def build_context(entity_id: str, period: str, metrics: dict, anomalies: list[str],
+                  texts: str = "", history: list[dict] | None = None) -> str:
     lines = [f"主体: {entity_id}  报告期: {period}", "", "【指标数据（唯一可引用的数据源）】"]
     for k, v in metrics.items():
         if v is None or (isinstance(v, float) and v != v):
@@ -24,6 +25,17 @@ def build_context(entity_id: str, period: str, metrics: dict, anomalies: list[st
         lines.append(f"- {k}: {v:.4f}")
     lines += ["", "【系统检测到的异常】"]
     lines += [f"- {a}" for a in anomalies] or ["- 无"]
+    if history:
+        lines += ["", "【历史趋势（近若干期，用于讲变化的故事）】"]
+        keys = ["revenue", "net_income", "gross_margin", "net_margin", "roe",
+                "debt_ratio", "cash_quality", "revenue_yoy", "net_income_yoy"]
+        for h in history:
+            parts = [f"{h.get('period')}:"]
+            for k in keys:
+                v = h.get(k)
+                if v is not None and v == v:
+                    parts.append(f"{k}={v:.4f}")
+            lines.append("  ".join(parts))
     if texts:
         lines += ["", "【财报文本片段】", texts[:6000]]
     return "\n".join(lines)
@@ -34,7 +46,8 @@ def call_ollama(prompt: str, context: str, model: str = "qwen2.5:7b", host: str 
         "model": model,
         "prompt": f"{prompt}\n\n{context}",
         "stream": False,
-    }, timeout=180)
+        "options": {"num_predict": 4096, "temperature": 0.4},
+    }, timeout=300)
     r.raise_for_status()
     return r.json().get("response", "")
 
@@ -49,8 +62,9 @@ def call_openai_compatible(prompt: str, context: str, model: str = "qwen-plus",
             {"role": "system", "content": prompt},
             {"role": "user", "content": context},
         ],
-        "temperature": 0.2,
-    }, timeout=180)
+        "temperature": 0.4,
+        "max_tokens": 4096,
+    }, timeout=300)
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"]
 
@@ -89,10 +103,11 @@ def review(entity_id: str, period: str, metrics: dict, anomalies: list[str],
 
 
 def review_plain(entity_id: str, period: str, metrics: dict, anomalies: list[str],
-                 rule_report: str, backend: str = "ollama", model: str = "qwen2.5:7b") -> str:
-    """通俗版解读：把规则报告 + 指标数据交给 AI，让它用人话重讲一遍。"""
+                 rule_report: str, backend: str = "ollama", model: str = "qwen2.5:7b",
+                 history: list[dict] | None = None) -> str:
+    """通俗版解读：把规则报告 + 指标数据 + 历史趋势交给 AI，让它详细用人话讲透。"""
     prompt = _load_prompt(plain=True)
-    context = build_context(entity_id, period, metrics, anomalies)
+    context = build_context(entity_id, period, metrics, anomalies, history=history)
     context += "\n\n【规则报告（数字准确，请保持这些数字不变，只是换个说法）】\n"
     context += rule_report[:10000]
     if backend == "ollama":

@@ -58,9 +58,13 @@ conn.close()
 
 if st.button("生成解读", type="primary"):
     from ai.analyzer import review
+    hist_keys = ["period", "revenue", "net_income", "gross_margin", "net_margin", "roe",
+                 "debt_ratio", "cash_quality", "revenue_yoy", "net_income_yoy"]
+    history_data = sub.tail(8)[[c for c in hist_keys if c in sub.columns]].to_dict("records")
     with st.spinner("AI 分析中..."):
         try:
-            out = review(entity, period, metrics, anomalies, backend=backend, model=model, texts=texts)
+            out = review(entity, period, metrics, anomalies, backend=backend, model=model,
+                         texts=texts, history=history_data)
             conn = connect()
             conn.execute("INSERT OR REPLACE INTO ai_reviews(entity_id,period,model,content) VALUES(?,?,?,?)",
                          (entity, period, model, out))
