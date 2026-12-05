@@ -2,7 +2,9 @@
 import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
+APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(APP_DIR))
 
 import streamlit as st
 from theme import inject_css
