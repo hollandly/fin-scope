@@ -42,17 +42,17 @@ metrics:
   receivable_turnover:
     name: 应收账款周转率
     category: 营运能力
-    expr: "revenue / accounts_receivable"
+    expr: "revenue / accounts_receivable_avg"
     format: ratio
   inventory_turnover:
     name: 存货周转率
     category: 营运能力
-    expr: "operating_cost / inventory"
+    expr: "operating_cost / inventory_avg"
     format: ratio
   asset_turnover:
     name: 总资产周转率
     category: 营运能力
-    expr: "revenue / total_assets"
+    expr: "revenue / total_assets_avg"
     format: ratio
 
   revenue_yoy:

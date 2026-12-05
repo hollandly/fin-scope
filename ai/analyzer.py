@@ -8,10 +8,12 @@ import requests
 from pathlib import Path
 
 PROMPT = Path(__file__).parent / "prompts" / "review.txt"
+PROMPT_PLAIN = Path(__file__).parent / "prompts" / "review_plain.txt"
 
 
-def _load_prompt() -> str:
-    return PROMPT.read_text(encoding="utf-8") if PROMPT.exists() else ""
+def _load_prompt(plain: bool = False) -> str:
+    p = PROMPT_PLAIN if plain else PROMPT
+    return p.read_text(encoding="utf-8") if p.exists() else ""
 
 
 def build_context(entity_id: str, period: str, metrics: dict, anomalies: list[str], texts: str = "") -> str:
@@ -77,6 +79,22 @@ def review(entity_id: str, period: str, metrics: dict, anomalies: list[str],
            backend: str = "ollama", model: str = "qwen2.5:7b", texts: str = "") -> str:
     prompt = _load_prompt()
     context = build_context(entity_id, period, metrics, anomalies, texts)
+    if backend == "ollama":
+        raw = call_ollama(prompt, context, model=model)
+    elif backend == "api":
+        raw = call_openai_compatible(prompt, context, model=model)
+    else:
+        raise ValueError(f"未知后端: {backend}")
+    return validate_numbers(raw, metrics)[0]
+
+
+def review_plain(entity_id: str, period: str, metrics: dict, anomalies: list[str],
+                 rule_report: str, backend: str = "ollama", model: str = "qwen2.5:7b") -> str:
+    """通俗版解读：把规则报告 + 指标数据交给 AI，让它用人话重讲一遍。"""
+    prompt = _load_prompt(plain=True)
+    context = build_context(entity_id, period, metrics, anomalies)
+    context += "\n\n【规则报告（数字准确，请保持这些数字不变，只是换个说法）】\n"
+    context += rule_report[:10000]
     if backend == "ollama":
         raw = call_ollama(prompt, context, model=model)
     elif backend == "api":

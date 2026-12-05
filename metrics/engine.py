@@ -57,6 +57,12 @@ def compute(wide: pd.DataFrame) -> pd.DataFrame:
     if "gross_profit" not in df.columns and {"revenue", "operating_cost"}.issubset(df.columns):
         df["gross_profit"] = df["revenue"] - df["operating_cost"]
 
+    # 周转率用平均余额作分母（行业标准算法），避免期末值波动失真
+    for acc in ["accounts_receivable", "inventory", "total_assets"]:
+        if acc in df.columns and f"{acc}__yoy" in df.columns:
+            avg = (df[acc] + df[f"{acc}__yoy"]) / 2
+            df[f"{acc}_avg"] = avg.where(avg > 0)
+
     # 先算 equity_multiplier（供杜邦用）
     if {"total_assets", "total_equity"}.issubset(df.columns):
         df["equity_multiplier"] = df["total_assets"] / df["total_equity"]
@@ -68,6 +74,9 @@ def compute(wide: pd.DataFrame) -> pd.DataFrame:
             # 同比类指标：基数异常（缺失/极小）会产生畸大倍数，置空避免误报
             if key.endswith("_yoy"):
                 val = val.where(val.abs() < 10)
+            # 周转率：分母极小会产生畸大值（如茅台应收账款接近0），置空
+            if key.endswith("_turnover"):
+                val = val.where(val.abs() < 1000)
             df[key] = val
         except Exception as e:
             df[key] = float("nan")

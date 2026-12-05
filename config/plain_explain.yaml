@@ -1,0 +1,138 @@
+# 指标白话词典：把专业指标翻译成普通人能懂的话
+# good_when: high=越大越好 / low=越小越好 / moderate=适中最好
+
+dictionary:
+  gross_margin:
+    plain: 毛利率
+    ask: 卖 100 块钱的东西，扣掉直接成本后还剩多少
+    analogy: 就像你开奶茶店，一杯卖 20 块，茶叶杯子等材料花了 6 块，剩下的 14 块就是毛利。这个比例越高，说明生意本身越赚钱。
+    good_when: high
+    thresholds: [0.15, 0.3, 0.5]
+    advice_good: 说明产品有定价权或成本控得好，这是很棒的生意底子。
+    advice_bad: 说明赚的钱大部分被成本吃掉了，要么东西卖得太便宜，要么成本太高，生意比较辛苦。
+
+  net_margin:
+    plain: 净利率
+    ask: 卖 100 块钱，最后真正装进公司口袋的有多少
+    analogy: 毛利率只是扣了材料钱，净利率还要再扣房租、工资、利息、税。这才是真正落袋的钱。
+    good_when: high
+    thresholds: [0.03, 0.1, 0.2]
+    advice_good: 公司把各种开销都控制得不错，赚钱效率高。
+    advice_bad: 虽然账面有收入，但七扣八扣后剩得不多，要看看钱花在哪了。
+
+  roe:
+    plain: 股东回报率（ROE）
+    ask: 股东每投入 100 块，公司一年能帮他赚回多少
+    analogy: 你把钱交给这家公司打理，它就是你的基金经理。ROE 20% 意味着你投 100 块，一年赚回 20 块。巴菲特最爱看这个指标。
+    good_when: high
+    thresholds: [0.05, 0.1, 0.2]
+    advice_good: 说明公司很会帮股东赚钱，是优质的生意。
+    advice_bad: 股东的钱没发挥太大作用，投入产出比不高。
+
+  roa:
+    plain: 资产回报率（ROA）
+    ask: 公司每 100 块资产，一年能创造多少利润
+    analogy: ROE 看的是股东的钱，ROA 看的是公司全部家当（包括借来的钱）的效率。它比 ROE 更严格。
+    good_when: high
+    thresholds: [0.03, 0.07, 0.15]
+    advice_good: 公司用全部家当赚钱的效率不错。
+    advice_bad: 家当很厚但没产出，资产可能在闲置。
+
+  current_ratio:
+    plain: 短期还债能力（流动比率）
+    ask: 一年内要还的债，公司手里的流动资金够不够还
+    analogy: 就像你下个月要还 1 万块信用卡，看看活期账户里有多少钱。大于 2 说明很宽裕，小于 1 就要紧张了。
+    good_when: high
+    thresholds: [1.0, 1.5, 2.5]
+    advice_good: 短期偿债没问题，手头宽裕。
+    advice_bad: 手头偏紧，如果债主集中要钱可能会有压力。
+
+  debt_ratio:
+    plain: 负债率
+    ask: 公司的家当里，有多少比例是借来的
+    analogy: 买 100 万的房子，自己出 30 万、贷款 70 万，负债率就是 70%。适度负债能放大收益，太高则风险大。
+    good_when: low
+    thresholds: [0.4, 0.6, 0.8]
+    advice_good: 家底扎实，不怎么依赖借钱，抗风险能力强。
+    advice_bad: 借的钱偏多，一旦生意下滑，还债压力会很大。
+
+  interest_coverage:
+    plain: 利息保障倍数
+    ask: 公司赚的钱，够不够付借款利息
+    analogy: 就像你月入 1 万、房贷利息 2000，那你的"利息保障倍数"是 5 倍，很轻松。低于 1 倍就连利息都付不起了。
+    good_when: high
+    thresholds: [2, 4, 10]
+    advice_good: 付利息毫无压力，借钱成本高但扛得住。
+    advice_bad: 赚的钱刚够付利息甚至不够，财务风险高。
+
+  asset_turnover:
+    plain: 资产周转率
+    ask: 公司每 100 块资产，一年能做多少生意
+    analogy: 同样一家店，一年能翻台 3 次和 1 次，收入差很多。这个指标看的是"家当有没有被充分利用"。
+    good_when: high
+    thresholds: [0.3, 0.6, 1.2]
+    advice_good: 资产利用效率高，同样的投入做了更多生意。
+    advice_bad: 资产运转慢，可能有闲置的设备、存货或资金。
+
+  receivable_turnover:
+    plain: 应收账款周转率
+    ask: 公司赊账出去的钱，多久能收回来
+    analogy: 你借给客户 100 块，一年里能收回来几轮。数字越大说明收账越快，越小说明客户老拖着不给钱。
+    good_when: high
+    thresholds: [3, 6, 12]
+    advice_good: 收账快，客户信用好，资金回笼顺畅。
+    advice_bad: 钱压在客户那里收不回来，看着有收入实际没进账。
+
+  inventory_turnover:
+    plain: 存货周转率
+    ask: 仓库里的货，一年能卖几轮
+    analogy: 服装店一年把库存卖完 4 次，说明货很畅销；只卖 1 次，说明货压在仓库里，还可能过时贬值。
+    good_when: high
+    thresholds: [2, 5, 10]
+    advice_good: 货卖得动，库存管理效率高。
+    advice_bad: 货压在仓库，占用资金还可能有跌价风险。
+
+  revenue_yoy:
+    plain: 营收增长
+    ask: 生意规模比去年同期大了还是小了
+    analogy: 就像问"今年生意比去年好做吗"。增长说明在扩张，下滑说明在萎缩。
+    good_when: high
+    thresholds: [-0.05, 0.05, 0.2]
+    advice_good: 生意在长大，市场认可度提升。
+    advice_bad: 生意在缩小，要警惕竞争力下降或行业不景气。
+
+  net_income_yoy:
+    plain: 利润增长
+    ask: 赚到的钱比去年同期多了还是少了
+    analogy: 收入增长不代表赚得多——如果成本涨得更快，利润反而会降。这个才是真正的"赚得更多了吗"。
+    good_when: high
+    thresholds: [-0.05, 0.1, 0.3]
+    advice_good: 利润在增长，公司越来越会赚钱。
+    advice_bad: 利润下滑，需要看是收入问题还是成本问题。
+
+  cash_quality:
+    plain: 利润含金量（净现比）
+    ask: 账面上赚的 1 块钱利润，有多少是真金白银收回来的
+    analogy: 你卖货赚了 100 块，但客户都赊账没给钱，那这 100 块只是"纸面富贵"。这个指标就是检验利润是真是假。大于 1 说明收回来的钱比账面利润还多，很踏实。
+    good_when: high
+    thresholds: [0.5, 1.0, 1.5]
+    advice_good: 赚的是真钱，现金流健康，利润质量高。
+    advice_bad: 利润是"纸面富贵"，钱没收回来，要警惕应收账款。
+
+  fcf:
+    plain: 自由现金流
+    ask: 公司赚的钱，扣掉维持生意要花的钱后，还剩多少能自由支配
+    analogy: 你工资 1 万，扣掉房租吃饭交通还剩 3000，这 3000 就是你的"自由现金流"。公司的自由现金流才能用来分红、扩张、还债。
+    good_when: high
+    thresholds: [0, 100000000, 1000000000]
+    advice_good: 手头有富余的钱，可以做更多事。
+    advice_bad: 赚的钱都投回生意里了，暂时没有余钱。
+
+  equity_multiplier:
+    plain: 财务杠杆
+    ask: 公司的资产是股东的钱放大了多少倍
+    analogy: 你出 100 块，借 100 块，总共 200 块做生意，杠杆就是 2 倍。杠杆能放大收益也能放大亏损。
+    good_when: moderate
+    thresholds: [1.5, 2.5, 4]
+    advice_good: 杠杆适中，风险可控。
+    advice_bad: 杠杆偏高，生意波动时风险会被放大。

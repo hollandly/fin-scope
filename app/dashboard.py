@@ -24,6 +24,7 @@ pg = st.navigation([
     st.Page(PAGES_DIR / "04_peers.py", title="同行对比", icon=":material/groups:"),
     st.Page(PAGES_DIR / "05_dupont.py", title="杜邦分解", icon=":material/account_tree:"),
     st.Page(PAGES_DIR / "06_alerts.py", title="预警中心", icon=":material/warning:"),
+    st.Page(PAGES_DIR / "09_plain_report.py", title="财报体检", icon=":material/article:"),
     st.Page(PAGES_DIR / "07_ai.py", title="AI 解读", icon=":material/auto_awesome:"),
     st.Page(PAGES_DIR / "08_health.py", title="健康评分", icon=":material/monitor_heart:"),
 ])
