@@ -82,6 +82,77 @@ metrics:
     expr: "operating_cash_flow - capex"
     format: money
 
+  # === 费用结构：钱花哪了 ===
+  selling_expense_ratio:
+    name: 销售费用率
+    category: 盈利能力
+    expr: "selling_expense / revenue"
+    format: percent
+  admin_expense_ratio:
+    name: 管理费用率
+    category: 盈利能力
+    expr: "admin_expense / revenue"
+    format: percent
+  rd_expense_ratio:
+    name: 研发费用率
+    category: 盈利能力
+    expr: "rd_expense / revenue"
+    format: percent
+  finance_expense_ratio:
+    name: 财务费用率
+    category: 盈利能力
+    expr: "finance_expense / revenue"
+    format: percent
+  operating_margin:
+    name: 营业利润率
+    category: 盈利能力
+    expr: "operating_profit / revenue"
+    format: percent
+
+  # === 周转天数：比周转率更直观 ===
+  receivable_days:
+    name: 应收账款周转天数
+    category: 营运能力
+    expr: "365 / receivable_turnover"
+    format: days
+  inventory_days:
+    name: 存货周转天数
+    category: 营运能力
+    expr: "365 / inventory_turnover"
+    format: days
+  cash_cycle:
+    name: 现金转换周期
+    category: 营运能力
+    expr: "inventory_days + receivable_days"
+    format: days
+
+  # === 资产负债结构 ===
+  cash_ratio:
+    name: 货币资金占总资产
+    category: 偿债能力
+    expr: "cash / total_assets"
+    format: percent
+  inventory_ratio:
+    name: 存货占总资产
+    category: 营运能力
+    expr: "inventory / total_assets"
+    format: percent
+  receivable_ratio:
+    name: 应收占总资产
+    category: 营运能力
+    expr: "accounts_receivable / total_assets"
+    format: percent
+  equity_ratio:
+    name: 股东权益占比
+    category: 偿债能力
+    expr: "total_equity / total_assets"
+    format: percent
+  fcf_margin:
+    name: 自由现金流率
+    category: 现金流
+    expr: "fcf / revenue"
+    format: percent
+
 # 杜邦分解
 dupont:
   roe: "net_margin * asset_turnover * equity_multiplier"
