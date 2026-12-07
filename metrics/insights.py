@@ -11,6 +11,11 @@ def _pct(v, digits=1):
     return f"{v*100:.{digits}f}%" if v is not None else "—"
 
 
+def _yuan(v, digits=0):
+    """把比例转成"每100元里X元"的安全表述，None 不报错。"""
+    return f"{v*100:.{digits}f}" if v is not None else "—"
+
+
 def _num(v, digits=2):
     return f"{v:.{digits}f}" if v is not None else "—"
 
@@ -89,13 +94,13 @@ def strengths_and_risks(row: pd.Series) -> tuple[list[dict], list[dict]]:
 
     gm = _v(row, "gross_margin")
     add(strengths, gm is not None and gm >= 0.5, "毛利率极高",
-        f"毛利率 {_pct(gm)}，每卖 100 元能留下 {gm*100:.0f} 元毛利，产品定价权强。")
+        f"毛利率 {_pct(gm)}，每卖 100 元能留下 {_yuan(gm)} 元毛利，产品定价权强。")
     add(risks, gm is not None and gm < 0.15, "毛利率偏低",
         f"毛利率仅 {_pct(gm)}，赚钱空间薄，成本控制压力大。")
 
     roe = _v(row, "roe")
     add(strengths, roe is not None and roe >= 0.2, "股东回报优秀",
-        f"ROE {_pct(roe)}，股东每投 100 元年赚回 {roe*100:.0f} 元。")
+        f"ROE {_pct(roe)}，股东每投 100 元年赚回 {_yuan(roe)} 元。")
     add(risks, roe is not None and roe < 0.05, "股东回报偏弱",
         f"ROE 仅 {_pct(roe)}，股东的钱没有高效利用。")
 
@@ -127,7 +132,7 @@ def strengths_and_risks(row: pd.Series) -> tuple[list[dict], list[dict]]:
 
     sell = _v(row, "selling_expense_ratio")
     add(risks, sell is not None and sell >= 0.25, "销售费用高企",
-        f"销售费用率 {_pct(sell)}，每 100 元收入有 {sell*100:.0f} 元花在营销上。")
+        f"销售费用率 {_pct(sell)}，每 100 元收入有 {_yuan(sell)} 元花在营销上。")
 
     rd = _v(row, "rd_expense_ratio")
     add(strengths, rd is not None and rd >= 0.08, "研发投入大",
