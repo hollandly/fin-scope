@@ -105,6 +105,27 @@ def render_chart(name):
                              name="利润占比", marker_color=AMBER))
         fig.update_layout(title="各季度营收与利润占比（%）", barmode="group")
         st.plotly_chart(style_plot(fig, 300), use_container_width=True, config={"displayModeBar": False})
+    elif name == "cash_flow":
+        cf = charts.get("cash_flow", {})
+        series = cf.get("cfo_series", []) if isinstance(cf, dict) else []
+        if len(series) >= 2:
+            fig = go.Figure()
+            fig.add_trace(go.Bar(x=[y for y, _ in series],
+                                 y=[v/1e8 for _, v in series], name="经营现金流",
+                                 marker_color=[UP if v < 0 else ACCENT for _, v in series]))
+            fig.update_layout(title="近 6 年经营现金流（亿元）")
+            st.plotly_chart(style_plot(fig, 280), use_container_width=True, config={"displayModeBar": False})
+    elif name == "advice":
+        counts = charts.get("advice_counts", {})
+        if counts and sum(counts.values()) > 0:
+            fig = go.Figure(go.Bar(
+                x=[f"P0 立即处理", "P1 重点关注", "P2 长期优化"],
+                y=[counts.get("P0", 0), counts.get("P1", 0), counts.get("P2", 0)],
+                marker_color=[UP, AMBER, ACCENT],
+                text=[counts.get("P0", 0), counts.get("P1", 0), counts.get("P2", 0)],
+                textposition="outside"))
+            fig.update_layout(title="行动建议分布（按优先级）")
+            st.plotly_chart(style_plot(fig, 260), use_container_width=True, config={"displayModeBar": False})
     elif name == "peer":
         import pandas as pd
         peer = charts.get("peer")
@@ -132,7 +153,12 @@ CHAPTERS = [
     ("九、同行定位", "peer"),
     ("十、财报信号", "seasonality"),
     ("十一、未来看点", None),
-    ("十二、小白总结", None),
+    ("十二、现金流", "cash_flow"),
+    ("十三、资产质量", None),
+    ("十四、盈利成色", None),
+    ("十五、长期复利", None),
+    ("十六、行动建议", "advice"),
+    ("十七、小白总结", None),
 ]
 
 # 按 ## 标题切分报告正文，按出现顺序与章节一一对应

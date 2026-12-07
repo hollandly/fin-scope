@@ -9,6 +9,8 @@ from metrics.model import diagnose
 from metrics.insights import (company_profile, strengths_and_risks, margin_causal,
                               trend_judgment, profit_funnel)
 from metrics.dimensions import analyze_all
+from metrics.deep_analysis import analyze_all as deep_analyze
+from metrics.advice import build_advice
 from metrics.detail import top_movers
 from metrics.percentile import relative_position, find_group
 from metrics.health import score_all, grade
@@ -65,6 +67,8 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
     trend = trend_judgment(history)
     funnel = profit_funnel(row)
     movers = top_movers(entity_id, period) if entity_id else []
+    deep = deep_analyze(row, history)
+    advice = build_advice(row, history, entity_id, period)
     hr = score_all(history)
     sc = hr[hr["period"] == period]
     total = sc["总分"].iloc[0] if not sc.empty else None
@@ -94,7 +98,7 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
     add(f"- **成长成色**：{growth['verdict']}")
     add(f"- **竞争力**：{dims['competitiveness']['level']}——{dims['competitiveness']['verdict']}")
     if dims['manipulation']['count']:
-        add(f"- **需要警惕**：发现 {dims['manipulation']['count']} 个财报信号（其中 {dims['manipulation']['high']} 个高风险），详见第九节。")
+        add(f"- **需要警惕**：发现 {dims['manipulation']['count']} 个财报信号（其中 {dims['manipulation']['high']} 个高风险），详见第十节。")
     add("")
 
     # ===== 2. 商业模式 =====
@@ -296,9 +300,83 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
         add(line)
     add("")
 
-    # ===== 12. 小白总结 =====
+    # ===== 12. 现金流解剖 =====
+    sections.append("现金流解剖")
+    add("## 十二、现金流解剖：利润之外，钱到底怎么流的？\n")
+    cf = deep['cash_flow']
+    if cf['ok']:
+        for line in cf['lines']:
+            add(line if line.startswith("\n") else line)
+        if cf['score'] is not None:
+            add(f"\n> 现金流质量评分：**{cf['score']:.0f}/100**（结合利润含金量、自由现金流和资本开支强度）。")
+    else:
+        add(cf['lines'][0] if cf['lines'] else "现金流数据不足。")
+    add("")
+
+    # ===== 13. 资产质量 =====
+    sections.append("资产质量")
+    add("## 十三、资产质量：家当实在不实在？\n")
+    aq = deep['asset_quality']
+    if aq['ok']:
+        for line in aq['lines']:
+            add(line)
+        add("\n> 通俗讲：速动比率看『不卖存货能不能还债』，现金比率看『手头现金够不够还短债』，"
+            "应收+存货占比看『多少家当压在客户和仓库里』。")
+    else:
+        add(aq['lines'][0] if aq['lines'] else "资产明细数据不足。")
+    add("")
+
+    # ===== 14. 盈利成色 =====
+    sections.append("盈利成色")
+    add("## 十四、盈利成色：利润是主业赚的还是别处来的？\n")
+    ec = deep['earnings_color']
+    if ec['ok']:
+        for line in ec['lines']:
+            add(line)
+        add("\n> 判断利润好不好，不只看赚了多少，更要看是不是主业稳定赚来的、税费是否合理、毛利率是否经得起时间考验。")
+    else:
+        add(ec['lines'][0] if ec['lines'] else "盈利明细数据不足。")
+    add("")
+
+    # ===== 15. 长期复利 =====
+    sections.append("长期成长复利")
+    add("## 十五、把时间拉长看：长期复利如何？\n")
+    gc = deep['growth_compound']
+    if gc['ok']:
+        for line in gc['lines']:
+            add(line)
+        add("\n> 复合增速（CAGR）能抹平单年波动，看出一家公司真正的长期成长速度。"
+            "利润增速持续快过收入，往往意味着护城河在加深。")
+    else:
+        add(gc['lines'][0] if gc['lines'] else "长期数据不足。")
+    add("")
+
+    # ===== 16. 行动建议 =====
+    sections.append("行动建议")
+    add("## 十六、接下来该怎么做？——分层行动建议\n")
+    add(f"**{advice['headline']}**\n")
+    for pri, title in [("P0", "立即处理"), ("P1", "重点关注"), ("P2", "长期优化")]:
+        items = advice[pri.lower()]
+        add(f"### {pri} · {title}（{len(items)} 项）\n")
+        if not items:
+            add("暂无。\n")
+            continue
+        for it in items:
+            add(f"**{it['title']}**")
+            add(f"- 依据：{it['evidence']}")
+            add(f"- 建议动作：{it['action']}")
+            add(f"- 观察指标：{it['watch']}")
+            add("")
+    if advice['watch_signals']:
+        add("**未来最该盯住的 5 个信号：**\n")
+        for i, w in enumerate(advice['watch_signals'], 1):
+            add(f"{i}. {w}")
+        add("")
+    add("> 建议按 P0 → P1 → P2 的顺序推进：先化解风险，再改善质量，最后追求优化。")
+
+    # ===== 17. 小白总结 =====
     sections.append("给不看财报的人的三句话")
-    add("## 十二、给不看财报的人的三句话\n")
+    add("## 十七、给不看财报的人的三句话\n")
     gm = _v(row, "gross_margin")
     roe = _v(row, "roe")
     n = 1
@@ -327,8 +405,11 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
         "seasonality": se['quarters'],
         "dupont": dup['contributions'] if dup['ok'] else [],
         "trend": trend,
+        "cash_flow": cf,
+        "advice_counts": advice['counts'],
     }
     return {"markdown": markdown, "charts": charts, "sections": sections,
+            "advice": advice,
             "meta": {"entity": entity_id, "period": period, "total": total,
                      "grade": gtext, "bm": bm['name'], "risk": risk['level']}}
 
