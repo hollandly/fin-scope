@@ -185,6 +185,22 @@ def inject_css_v2():
     .bar-fill { height:100%; border-radius:3px; }
     .hero-title { font-size:1.6rem; font-weight:650; letter-spacing:-.02em; margin-bottom:4px; }
     .hero-sub { font-size:.85rem; color:#8B98A9; margin-bottom:22px; }
+    /* 图解卡片（说给爷爷听） */
+    .story-card { background:#161B25; border:1px solid #242B38; border-radius:16px; padding:22px 24px; margin:14px 0; }
+    .story-head { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+    .story-icon { width:46px; height:46px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+                  font-size:24px; background:rgba(79,142,247,.12); flex-shrink:0; }
+    .story-title { font-size:1.15rem; font-weight:650; letter-spacing:-.01em; }
+    .story-lead { font-size:.86rem; color:#8B98A9; margin-top:3px; }
+    .story-text { font-size:.98rem; line-height:1.85; color:#C9D4E2; }
+    .story-text b { color:#E6EDF3; font-weight:650; }
+    .big-num { font-size:2.1rem; font-weight:750; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums; }
+    .num-card { background:#121722; border:1px solid #242B38; border-radius:12px; padding:16px 14px; text-align:center; height:100%; }
+    .num-label { font-size:.76rem; color:#8B98A9; margin-top:10px; line-height:1.4; }
+    .num-icon { font-size:20px; }
+    .story-tip { background:rgba(245,165,36,.09); border:1px solid rgba(245,165,36,.22); border-radius:9px;
+                 padding:12px 16px; font-size:.9rem; color:#E8C98A; line-height:1.7; margin-top:14px; }
+    .story-tip b { color:#F5A524; }
     </style>
     """, unsafe_allow_html=True)
 
@@ -239,3 +255,41 @@ def hero(title: str, sub: str):
     import streamlit as st
     st.markdown(f'<div class="hero-title">{title}</div><div class="hero-sub">{sub}</div>',
                 unsafe_allow_html=True)
+
+
+# ===== 图解卡片组件（说给爷爷听） =====
+import re as _re
+
+def _rich(text: str) -> str:
+    """把 **粗体** 转 strong。"""
+    return _re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+
+
+def story_card(icon: str, title: str, lead: str, text: str = "", color: str = ACCENT):
+    """故事卡：生活化图标 + 标题 + 一段大白话正文。"""
+    import streamlit as st
+    body = f'<div class="story-text">{_rich(text)}</div>' if text else ""
+    st.markdown(f'''<div class="story-card">
+      <div class="story-head">
+        <div class="story-icon" style="background:{color}18">{icon}</div>
+        <div><div class="story-title">{title}</div><div class="story-lead">{lead}</div></div>
+      </div>{body}</div>''', unsafe_allow_html=True)
+
+
+def num_tiles(items: list[dict]):
+    """一排数字高亮块：每项 {icon, value, label, color}。"""
+    import streamlit as st
+    cols = st.columns(len(items))
+    for col, it in zip(cols, items):
+        c = it.get("color", ACCENT)
+        with col:
+            st.markdown(f'''<div class="num-card">
+              <div class="num-icon">{it.get("icon","")}</div>
+              <div class="big-num" style="color:{c}">{it["value"]}</div>
+              <div class="num-label">{it["label"]}</div></div>''', unsafe_allow_html=True)
+
+
+def story_tip(text: str):
+    """暖色提示条：给长辈的叮嘱/结论。"""
+    import streamlit as st
+    st.markdown(f'<div class="story-tip">💡 {_rich(text)}</div>', unsafe_allow_html=True)
