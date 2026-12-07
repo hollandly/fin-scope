@@ -40,7 +40,7 @@ def inject_css():
     css = """
     <style>
     /* 全局排版 */
-    .block-container { padding-top: 2.6rem; padding-bottom: 3rem; max-width: 1400px; }
+    .block-container { padding-top: 2rem; padding-bottom: 3rem; max-width: 1520px; margin: 0 auto; }
     h1 { font-size: 1.9rem !important; font-weight: 650 !important; letter-spacing: -.02em; }
     h2 { font-size: 1.3rem !important; font-weight: 600 !important; margin-top: 1.6rem !important; }
     h3 { font-size: 1.05rem !important; font-weight: 600 !important; }
@@ -158,3 +158,84 @@ def fmt_money(v):
     if a >= 1e4:
         return f"{v/1e4:.2f}万"
     return f"{v:.0f}"
+
+
+# ===== 新增：现代仪表盘组件 =====
+
+def inject_css_v2():
+    """增强版 CSS：卡片、评分环、章节、网格布局。"""
+    import streamlit as st
+    st.markdown("""
+    <style>
+    .dash-card { background:#161B25; border:1px solid #242B38; border-radius:14px; padding:20px 22px; height:100%; }
+    .dash-card:hover { border-color:#3A4557; }
+    .dash-label { font-size:.78rem; color:#8B98A9; letter-spacing:.03em; font-weight:500; }
+    .dash-value { font-size:1.7rem; font-weight:650; letter-spacing:-.02em; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
+    .dash-sub { font-size:.75rem; color:#8B98A9; }
+    .dash-score { font-size:2.8rem; font-weight:700; letter-spacing:-.03em; line-height:1; }
+    .section-num { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px;
+                   border-radius:7px; background:#4F8EF7; color:#fff; font-size:.8rem; font-weight:600; margin-right:10px; }
+    .verdict-box { background:linear-gradient(90deg,rgba(79,142,247,.12),transparent);
+                   border-left:3px solid #4F8EF7; border-radius:6px; padding:14px 18px; margin:14px 0; }
+    .verdict-text { font-size:.95rem; line-height:1.6; }
+    .metric-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0;
+                  border-bottom:1px solid #242B38; font-size:.83rem; }
+    .metric-row:last-child { border-bottom:none; }
+    .bar-track { flex:1; height:6px; background:#242B38; border-radius:3px; margin:0 14px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:3px; }
+    .hero-title { font-size:1.6rem; font-weight:650; letter-spacing:-.02em; margin-bottom:4px; }
+    .hero-sub { font-size:.85rem; color:#8B98A9; margin-bottom:22px; }
+    </style>
+    """, unsafe_allow_html=True)
+
+
+def dash_card(label: str, value: str, sub: str = "", color: str = ACCENT) -> str:
+    return f'''<div class="dash-card" style="border-top:2px solid {color}">
+      <div class="dash-label">{label}</div>
+      <div class="dash-value" style="color:{color}">{value}</div>
+      <div class="dash-sub">{sub}</div></div>'''
+
+
+def dash_row(items: list[dict]):
+    import streamlit as st
+    cols = st.columns(len(items))
+    for col, item in zip(cols, items):
+        with col:
+            st.markdown(dash_card(item["label"], item["value"], item.get("sub", ""),
+                                  item.get("color", ACCENT)), unsafe_allow_html=True)
+
+
+def section(num: int, title: str, sub: str = ""):
+    import streamlit as st
+    s = f'<div class="panel-head"><span class="section-num">{num}</span><div>' + \
+        f'<div class="panel-title">{title}</div>'
+    if sub:
+        s += f'<div class="panel-desc">{sub}</div>'
+    s += '</div></div>'
+    st.markdown(s, unsafe_allow_html=True)
+
+
+def verdict(text: str, tone: str = "info"):
+    """重点结论框。支持 **粗体** 语法（unsafe_allow_html 下需手动转 strong）。"""
+    import re
+    import streamlit as st
+    colors = {"info": ACCENT, "good": DOWN, "warn": AMBER, "bad": UP}
+    c = colors.get(tone, ACCENT)
+    # unsafe_allow_html=True 时不解析 Markdown，手动把 **x** 转成 <strong>x</strong>
+    text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
+    st.markdown(f'''<div class="verdict-box" style="border-left-color:{c};
+      background:linear-gradient(90deg,{c}18,transparent)">
+      <div class="verdict-text">{text}</div></div>''', unsafe_allow_html=True)
+
+
+def score_bar(label: str, score: float, color: str = ACCENT):
+    """带标签的评分条。"""
+    return f'''<div class="metric-row"><span>{label}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:{score:.0f}%;background:{color}"></div></div>
+      <strong style="min-width:34px;text-align:right">{score:.0f}</strong></div>'''
+
+
+def hero(title: str, sub: str):
+    import streamlit as st
+    st.markdown(f'<div class="hero-title">{title}</div><div class="hero-sub">{sub}</div>',
+                unsafe_allow_html=True)

@@ -82,11 +82,11 @@ def compute(wide: pd.DataFrame) -> pd.DataFrame:
             df[key] = float("nan")
             print(f"[warn] 指标 {key} 计算失败: {e}")
 
-    # 为指标本身生成同比差（异常规则需要，如毛利率同比变动）
+    # 为指标本身 + 杜邦因子生成同比差（归因与异常规则需要）
     if "fiscal_year" in df.columns:
         df["mmdd"] = df["period"].str[5:]
         lookup = {(int(r.fiscal_year), r.mmdd): idx for idx, r in df.iterrows()}
-        for key in CFG["metrics"]:
+        for key in list(CFG["metrics"].keys()) + ["equity_multiplier"]:
             diff_col = f"{key}__yoy_diff"
             df[diff_col] = float("nan")
             for idx, r in df.iterrows():

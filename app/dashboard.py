@@ -19,6 +19,7 @@ PAGES_DIR = Path(__file__).parent / "pages"
 
 pg = st.navigation([
     st.Page(PAGES_DIR / "01_overview.py", title="总览", icon=":material/dashboard:"),
+    st.Page(PAGES_DIR / "11_diagnosis.py", title="智能诊断", icon=":material/psychology:"),
     st.Page(PAGES_DIR / "10_panorama.py", title="公司全景", icon=":material/insights:"),
     st.Page(PAGES_DIR / "02_data.py", title="数据管理", icon=":material/database:"),
     st.Page(PAGES_DIR / "03_trends.py", title="趋势分析", icon=":material/trending_up:"),

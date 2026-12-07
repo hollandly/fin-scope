@@ -1,20 +1,25 @@
-"""总览页：主体选择器 + 核心指标卡 + 健康分 + 趋势缩略 + 预警摘要。"""
+"""总览页：主体选择 + 一句话诊断 + 核心指标 + 健康分 + 内置模型快览 + 趋势 + 预警。"""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-from theme import brand, kpi_row, badge, style_plot, fmt_pct, fmt_money, UP, DOWN, ACCENT, TEAL, AMBER, MUTED
-from storage.db import init_db, read_facts, connect
+from theme import (inject_css_v2, hero, dash_row, section, verdict, score_bar,
+                   brand, style_plot, fmt_pct, fmt_money, fmt_num,
+                   UP, DOWN, ACCENT, TEAL, AMBER)
+from storage.db import init_db, read_facts
 from pipeline.normalize import load_yaml
 from metrics.engine import build_wide, add_yoy, compute, detect_anomalies
 from metrics.health import score_all, grade
+from metrics.model import diagnose
 
 init_db()
 CFG = load_yaml("metrics.yaml")
+inject_css_v2()
 brand()
 
 facts = read_facts()
@@ -24,7 +29,7 @@ if facts.empty:
 
 wide = compute(add_yoy(build_wide(facts)))
 
-# 主体选择 + 报告期
+# ---------- 主体选择 ----------
 c1, c2 = st.columns([2, 1])
 entities = sorted(wide["entity_id"].unique())
 with c1:
@@ -35,62 +40,35 @@ with c2:
     period = st.selectbox("报告期", list(reversed(periods)), key="ov_period")
 
 row = sub_all[sub_all["period"] == period].iloc[0]
+annual = sub_all[sub_all["period"].str.endswith("12-31")]
 
-# 指标卡
-def delta_of(key):
-    d = row.get(f"{key}__yoy_diff")
-    return d
+# ---------- 顶部标题 ----------
+hero(f"{entity} · {period} 财报总览", "一页看懂经营全貌 · 数据驱动，无需外部 AI")
 
-kpi_row([
-    {"label": "营业收入", "value": fmt_money(row.get("revenue")),
-     "delta": f"同比 {fmt_pct(row.get('revenue_yoy'))}", "dir": "up" if (row.get('revenue_yoy') or 0) >= 0 else "down", "accent": ACCENT},
-    {"label": "净利润", "value": fmt_money(row.get("net_income")),
-     "delta": f"同比 {fmt_pct(row.get('net_income_yoy'))}", "dir": "up" if (row.get('net_income_yoy') or 0) >= 0 else "down", "accent": TEAL},
-    {"label": "毛利率", "value": fmt_pct(row.get("gross_margin")),
-     "delta": f"{fmt_pct(delta_of('gross_margin'))} 同比", "dir": "up" if (delta_of('gross_margin') or 0) >= 0 else "down", "accent": AMBER},
-    {"label": "ROE", "value": fmt_pct(row.get("roe")), "accent": "#8B5CF6"},
-    {"label": "资产负债率", "value": fmt_pct(row.get("debt_ratio")), "accent": "#EC4899"},
-    {"label": "净现比", "value": f"{row.get('cash_quality', float('nan')):.2f}" if pd.notna(row.get('cash_quality')) else "—",
-     "accent": DOWN},
-])
+def _dir(key):
+    v = row.get(f"{key}__yoy_diff")
+    return "up" if (v is not None and pd.notna(v) and v >= 0) else "down"
 
-# 健康分 + 趋势
-hc, tc = st.columns([1, 3])
-with hc:
-    st.markdown('<div class="panel-head"><div class="panel-bar"></div><div class="panel-title">财务健康评分</div></div>', unsafe_allow_html=True)
-    scored = score_all(sub_all)
-    sc = scored[scored["period"] == period].iloc[0]
-    total = sc["总分"]
-    if total is not None and total == total:
-        g, gk = grade(total)
-        st.markdown(f'<div class="score-wrap"><div class="score-num" style="color:{"#30A46C" if total>=65 else "#F5A524" if total>=50 else "#E5484D"}">{total:.0f}</div>'
-                    f'<div>{badge(g, gk)}<div style="font-size:.72rem;color:#8B98A9;margin-top:6px">满分 100</div></div></div>',
-                    unsafe_allow_html=True)
-        for dim in ["盈利能力", "成长能力", "偿债能力", "营运能力", "现金流"]:
-            v = sc[dim]
-            if v is None or v != v:
-                continue
-            st.markdown(f'<div style="display:flex;justify-content:space-between;font-size:.75rem;margin-top:9px">'
-                        f'<span style="color:#8B98A9">{dim}</span><span>{v:.0f}</span></div>', unsafe_allow_html=True)
-            st.progress(int(v) / 100)
+def _yoy(key):
+    return fmt_pct(row.get(f"{key}_yoy"))
 
-with tc:
-    st.markdown('<div class="panel-head"><div class="panel-bar"></div><div>'
-                '<div class="panel-title">盈利能力趋势</div>'
-                '<div class="panel-desc">近 8 个报告期 · 毛利率 / 净利率 / ROE</div></div></div>',
-                unsafe_allow_html=True)
-    recent = sub_all.tail(8)
-    fig = go.Figure()
-    for key, color, nm in [("gross_margin", ACCENT, "毛利率"), ("net_margin", TEAL, "净利率"), ("roe", AMBER, "ROE")]:
-        fig.add_trace(go.Scatter(x=recent["period"], y=recent[key], name=nm, mode="lines+markers",
-                                 line=dict(color=color, width=2.5), marker=dict(size=6)))
-    fig.update_layout(yaxis_tickformat=".0%")
-    st.plotly_chart(style_plot(fig, 320), use_container_width=True, config={"displayModeBar": False})
+# ---------- 一句话诊断（内置模型） ----------
+d = diagnose(entity, period, row, annual)
+eq, risk, growth = d["earnings_quality"], d["risk"], d["growth"]
+scored = score_all(sub_all)
+sc = scored[scored["period"] == period].iloc[0]
+total = sc["total"] if "total" in sc.index else sc.get("总分")
+g, gk = grade(total) if total is not None and pd.notna(total) else ("—", "info")
 
-# 预警摘要
-st.markdown('<div class="panel-head"><div class="panel-bar"></div><div>'
-            '<div class="panel-title">风险预警摘要</div>'
-            '<div class="panel-desc">基于规则引擎的自动检测</div></div></div>', unsafe_allow_html=True)
+es = eq["score"] or 0
+rs = risk["score"] or 0
+if es >= 60 and rs <= 40:
+    tone = "good"
+elif es >= 40 and rs <= 60:
+    tone = "warn"
+else:
+    tone = "bad"
+
 flagged = detect_anomalies(sub_all)
 rules = {r["id"]: r["desc"] for r in CFG.get("anomalies", [])}
 hits = []
@@ -98,8 +76,92 @@ for _, r in flagged.iterrows():
     for aid, desc in rules.items():
         if aid in flagged.columns and r.get(aid) == True:
             hits.append((r["period"], desc))
+
+verdict(
+    f"**{entity}** 本期财务健康 **{total:.0f}/100（{g}）**，盈利质量 **{eq['score']:.0f}**、"
+    f"财务风险 **{rs:.0f}（{risk['level']}）**。{eq['verdict']}。"
+    f"成长方面：{growth['verdict']}。"
+    + (f" 当前命中 **{len(hits)}** 条风险预警，建议下看预警摘要。" if hits else " 暂未发现明显风险信号。"),
+    tone)
+
+# ---------- 核心指标 ----------
+dash_row([
+    {"label": "营业收入", "value": fmt_money(row.get("revenue")),
+     "sub": f"同比 {_yoy('revenue')}", "color": ACCENT},
+    {"label": "净利润", "value": fmt_money(row.get("net_income")),
+     "sub": f"同比 {_yoy('net_income')}", "color": TEAL},
+    {"label": "毛利率", "value": fmt_pct(row.get("gross_margin")),
+     "sub": f"同比 {fmt_pct((row.get('gross_margin__yoy_diff')))}", "color": AMBER},
+    {"label": "ROE", "value": fmt_pct(row.get("roe")),
+     "sub": f"同比 {fmt_pct(row.get('roe__yoy_diff'))}", "color": "#8B5CF6"},
+    {"label": "资产负债率", "value": fmt_pct(row.get("debt_ratio")),
+     "sub": "越高偿债压力越大", "color": UP},
+    {"label": "净现比", "value": fmt_num(row.get("cash_quality")),
+     "sub": "经营现金流/净利润", "color": DOWN},
+])
+
+st.markdown("")
+
+# ---------- 健康分 + 趋势 ----------
+hc, tc = st.columns([1, 3], gap="large")
+with hc:
+    section(1, "财务健康", "五维度体检")
+    with st.container(border=True):
+        cbar = ACCENT
+        if total is not None and pd.notna(total):
+            color = "#30A46C" if total >= 65 else "#F5A524" if total >= 50 else "#E5484D"
+            cbar = color
+            st.markdown(f'<div style="display:flex;align-items:baseline;gap:12px;padding:4px 0 10px">'
+                        f'<span class="dash-score" style="color:{color}">{total:.0f}</span>'
+                        f'<span style="color:#8B98A9;font-size:.85rem">/ 100</span></div>',
+                        unsafe_allow_html=True)
+            st.progress(int(total) / 100)
+        for dim in ["盈利能力", "成长能力", "偿债能力", "营运能力", "现金流"]:
+            v = sc.get(dim)
+            if v is None or pd.isna(v):
+                continue
+            st.markdown(score_bar(dim, float(v), cbar), unsafe_allow_html=True)
+with tc:
+    section(2, "盈利能力趋势", "近 8 个报告期 · 毛利率 / 净利率 / ROE")
+    recent = sub_all.tail(8)
+    fig = go.Figure()
+    for key, color, nm in [("gross_margin", ACCENT, "毛利率"),
+                           ("net_margin", TEAL, "净利率"),
+                           ("roe", "#8B5CF6", "ROE")]:
+        fig.add_trace(go.Scatter(x=recent["period"], y=recent[key], name=nm, mode="lines+markers",
+                                 line=dict(color=color, width=2.5), marker=dict(size=6)))
+    fig.update_layout(yaxis_tickformat=".0%")
+    st.plotly_chart(style_plot(fig, 330), use_container_width=True, config={"displayModeBar": False})
+
+# ---------- 内置模型快览 ----------
+section(3, "内置模型快览", "纯本地规则与统计计算 · 详见「智能诊断」")
+m1, m2, m3 = st.columns(3)
+with m1:
+    with st.container(border=True):
+        st.markdown(f'<div class="dash-label">盈利质量</div><div class="dash-value" style="color:{TEAL}">'
+                    f'{eq["score"]:.0f}<span style="font-size:.9rem;color:#8B98A9"> /100</span></div>',
+                    unsafe_allow_html=True)
+        st.caption(eq["verdict"])
+with m2:
+    with st.container(border=True):
+        rc = UP if rs > 50 else DOWN if rs <= 30 else AMBER
+        st.markdown(f'<div class="dash-label">财务风险</div><div class="dash-value" style="color:{rc}">'
+                    f'{rs:.0f}<span style="font-size:.9rem;color:#8B98A9"> /100</span></div>',
+                    unsafe_allow_html=True)
+        st.caption(f"风险等级：{risk['level']}")
+with m3:
+    with st.container(border=True):
+        st.markdown(f'<div class="dash-label">成长质量</div><div class="dash-value" style="color:{ACCENT}">'
+                    f'{growth.get("level", "—")}</div>', unsafe_allow_html=True)
+        st.caption(growth["verdict"])
+st.caption("→ 完整拆解（杜邦归因、趋势外推、盈利质量/风险明细）请前往「智能诊断」页。")
+
+# ---------- 预警摘要 ----------
+section(4, "风险预警摘要", "基于规则引擎的自动检测")
 if hits:
-    for p, d in hits[-5:][::-1]:
-        st.markdown(f"{badge(p, 'info')}　{d}", unsafe_allow_html=True)
+    for p, desc in hits[-5:][::-1]:
+        st.markdown(f'<div class="dash-card" style="padding:10px 16px;margin-bottom:8px;display:flex;'
+                    f'align-items:center;gap:12px"><span style="color:{UP};font-weight:600">{p}</span>'
+                    f'<span>{desc}</span></div>', unsafe_allow_html=True)
 else:
-    st.markdown(badge("当前无预警", "ok"), unsafe_allow_html=True)
+    st.markdown('<span class="badge badge-ok">当前无预警</span>', unsafe_allow_html=True)
