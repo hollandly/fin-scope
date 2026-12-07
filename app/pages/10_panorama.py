@@ -16,6 +16,27 @@ from metrics.health import score_all
 from metrics.insights import (company_profile, strengths_and_risks, margin_causal,
                               trend_judgment, profit_funnel, _v, _pct, _num, _money)
 
+
+def safe_money(x):
+    """安全格式化金额，None/NaN 不报错。"""
+    if x is None or x != x:
+        return "—"
+    if abs(x) >= 1e8: return f"{x/1e8:.2f}亿"
+    if abs(x) >= 1e4: return f"{x/1e4:.1f}万"
+    return f"{x:.0f}"
+
+
+def safe_pct(x, digits=1):
+    if x is None or x != x:
+        return "—"
+    return f"{x*100:.{digits}f}%"
+
+
+def safe_signed_pct(x):
+    if x is None or x != x:
+        return "—"
+    return f"{x*100:+.1f}%"
+
 init_db()
 CFG = load_yaml("metrics.yaml")
 brand()
@@ -41,7 +62,8 @@ row = sub[sub["period"] == period].iloc[0]
 sc = scored[(scored["entity_id"] == entity) & (scored["period"] == period)].iloc[0].to_dict()
 annual = sub[sub["period"].str.endswith("12-31")].copy()
 
-tabs = st.tabs(["公司画像", "利润漏斗", "资产负债", "现金流", "运营效率", "成长轨迹", "趋势与归因", "关键发现"])
+tabs = st.tabs(["公司画像", "利润漏斗", "资产负债", "现金流", "运营效率", "成长轨迹",
+                "趋势与归因", "关键发现", "逐期明细", "同比异动", "同行定位"])
 
 # ===== 1. 公司画像 =====
 with tabs[0]:
@@ -227,8 +249,8 @@ with tabs[5]:
 
     st.markdown("### 近 10 年成长明细")
     view = annual.tail(10)[["period", "revenue", "net_income", "revenue_yoy", "net_income_yoy"]].copy()
-    view["revenue"] = view["revenue"].map(lambda x: f"{x/1e8:.1f}亿" if x == x else "—")
-    view["net_income"] = view["net_income"].map(lambda x: f"{x/1e8:.1f}亿" if x == x else "—")
+    view["revenue"] = view["revenue"].map(safe_money)
+    view["net_income"] = view["net_income"].map(safe_money)
     view["revenue_yoy"] = view["revenue_yoy"].map(_pct)
     view["net_income_yoy"] = view["net_income_yoy"].map(_pct)
     view.columns = ["报告期", "营业收入", "净利润", "营收同比", "净利同比"]
@@ -298,3 +320,97 @@ with tabs[7]:
                        "\n\n## 趋势\n" + "\n".join(trend_judgment(sub)) +
                        "\n\n## 归因\n" + "\n".join(margin_causal(row)),
                        file_name=f"{entity}_{period}_全景分析.md")
+
+# ===== 9. 逐期明细 =====
+with tabs[8]:
+    st.subheader("全量科目逐期明细")
+    st.caption("所有科目的原始数值，不做加工。切换报表查看，横向对比每一期。")
+    report_choice = st.radio("选择报表", ["利润表", "资产负债表", "现金流量表"], horizontal=True, key="detail_report")
+    from metrics.detail import full_detail_table
+    detail = full_detail_table(entity, report_choice)
+    if not detail.empty:
+        fmt_detail = detail.map(safe_money)
+        st.dataframe(fmt_detail, use_container_width=True)
+        st.download_button("下载明细 CSV", detail.to_csv().encode("utf-8-sig"),
+                           file_name=f"{entity}_{report_choice}_明细.csv")
+    else:
+        st.info("该报表暂无数据")
+
+    st.markdown("### 怎么看这张表")
+    st.markdown("- 横向看：同一科目逐期怎么变，是增长还是萎缩")
+    st.markdown("- 纵向看：某一期里各科目的相对规模")
+    st.markdown("- 单位是元，金额大的自动折算为万/亿显示")
+
+# ===== 10. 同比异动 =====
+with tabs[9]:
+    st.subheader("本期异动榜：哪些科目变化最大")
+    st.caption("自动扫描所有科目，按同比变动幅度排序，帮你快速定位财报里的异常点。")
+    from metrics.detail import top_movers, period_over_period
+    movers = top_movers(entity, period, n=12)
+    if movers:
+        for i, m in enumerate(movers, 1):
+            color = UP if m["rate"] > 0 else DOWN
+            st.markdown(f"{i}. **{m['科目']}**（{m['report']}）　"
+                        f"<span style='color:{color}'>{m['text']}</span>",
+                        unsafe_allow_html=True)
+    else:
+        st.info("没有足够的历史数据计算异动")
+
+    st.markdown("### 本期 vs 去年同期 · 完整对照")
+    for report in ["利润表", "资产负债表", "现金流量表"]:
+        with st.expander(report):
+            df = period_over_period(entity, period, report)
+            if df.empty:
+                st.caption("无数据")
+            else:
+                view = df.copy()
+                for col in ["本期", "上期", "变动额"]:
+                    view[col] = view[col].map(safe_money)
+                view["变动率"] = view["变动率"].map(safe_signed_pct)
+                view["占营收比"] = view["占营收比"].map(safe_pct)
+                st.dataframe(view.set_index("科目"), use_container_width=True)
+
+# ===== 11. 同行定位 =====
+with tabs[10]:
+    st.subheader("在同行里排第几")
+    from metrics.percentile import relative_position, find_group, peer_snapshot
+    gname, members = find_group(entity)
+    if members:
+        st.caption(f"同行组：{gname}（{len(members)} 家）")
+    else:
+        st.caption("未配置同行组，以系统中所有主体为参照")
+
+    snap = peer_snapshot()
+    available = [x for x in members if x in set(snap["entity_id"])] if members else list(snap["entity_id"])
+    if len(available) < 3:
+        st.warning(f"同行组只有 {len(available)} 家有数据，排名意义有限。")
+        if st.button("一键抓取同行数据", type="primary"):
+            from collectors import a_share
+            from storage.db import upsert_facts, upsert_entities
+            prog = st.progress(0)
+            ok = 0
+            for i, code in enumerate(members):
+                if code in available:
+                    continue
+                with st.spinner(f"抓取 {code}..."):
+                    try:
+                        f = a_share.fetch(code)
+                        if not f.empty:
+                            upsert_facts(f)
+                            upsert_entities([a_share.fetch_entity(code)])
+                            ok += 1
+                    except Exception as e:
+                        st.caption(f"{code} 抓取失败: {e}")
+                prog.progress((i + 1) / len(members))
+            st.success(f"新增 {ok} 家同行数据")
+            st.cache_data.clear()
+            st.rerun()
+
+    pos = relative_position(entity, snap)
+    if not pos.empty:
+        pv = pos.copy()
+        for col in ["本主体", "同行中位数", "同行最高", "同行最低"]:
+            pv[col] = pv[col].map(lambda x: f"{x*100:.1f}%" if abs(x) < 10 else f"{x:.2f}")
+        pv["百分位"] = pv["百分位"].map(lambda x: f"{x:.0f}%")
+        st.dataframe(pv.set_index("指标"), use_container_width=True)
+        st.caption("百分位越高表示该指标在同行中越靠前；负债率越低越好（已反向计算）")

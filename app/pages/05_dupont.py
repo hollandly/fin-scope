@@ -43,9 +43,9 @@ st.subheader("因子明细")
 view = sub[["period"] + avail].copy()
 for c in avail:
     if c != "equity_multiplier":
-        view[c] = view[c].map(lambda v: f"{v*100:.2f}%" if v == v else "—")
+        view[c] = view[c].map(lambda v: f"{v*100:.2f}%" if v is not None and v == v else "—")
     else:
-        view[c] = view[c].map(lambda v: f"{v:.2f}x" if v == v else "—")
+        view[c] = view[c].map(lambda v: f"{v:.2f}x" if v is not None and v == v else "—")
 st.dataframe(view.set_index("period"), use_container_width=True)
 
 # 归因：ROE 变动由哪个因子主导
