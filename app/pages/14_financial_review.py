@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import streamlit as st
 import plotly.graph_objects as go
 
-from theme import (inject_css_v2, brand, dash_row, section, verdict, style_plot,
+from theme import (inject_css_v2, brand, dash_row, section, verdict, style_plot, responsive_table,
                    ACCENT, TEAL, AMBER, UP, DOWN, MUTED)
 from storage.db import init_db, read_facts
 from metrics.engine import build_wide, add_yoy, compute
@@ -93,7 +93,7 @@ if not pano.empty:
                 m = {"优秀": "🟢", "良好": "🔵", "一般": "🟡", "偏弱": "🔴", "数据不足": "⚪"}
                 return f"{m.get(g, '')} {g}"
             show["评级"] = show["评级"].map(color_grade)
-            st.dataframe(show, use_container_width=True, hide_index=True)
+            responsive_table(show, title_col="指标", key=f"pano_{ability}")
 
 # ===== 3. 共同比结构 =====
 section(3, "共同比结构分析", "看每 100 元收入/资产是怎么分布和花掉的")
@@ -103,17 +103,17 @@ with c1:
     st.markdown("**利润表结构（占营收）**")
     import pandas as pd
     df = pd.DataFrame(cs["income"])
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    responsive_table(df, key="cs_income")
 with c2:
     st.markdown("**资产负债表结构（占总资产）**")
     df2 = pd.DataFrame(cs["balance"])
-    st.dataframe(df2, use_container_width=True, hide_index=True)
+    responsive_table(df2, key="cs_balance")
 
 # ===== 4. 水平趋势 =====
 section(4, "水平趋势分析", "近 8 年年报定基指数（首年 = 100），看长期成长轨迹")
 trend = r["trend"]
 if not trend.empty:
-    st.dataframe(trend, use_container_width=True, hide_index=True)
+    responsive_table(trend, key="h_trend")
     st.caption("指数逐年走高说明持续成长；营收与净利指数对比可看增长质量（净利涨得更快为佳）。")
 else:
     st.info("年报数据不足，无法做趋势分析。")

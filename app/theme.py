@@ -1,6 +1,10 @@
 """设计系统：配色、Plotly 主题、自定义 HTML 组件。
 中国习惯：涨=红，跌=绿。
 """
+import html as _html
+import re as _re_tbl
+
+import pandas as pd
 import plotly.graph_objects as go
 
 # 语义配色（涨红跌绿）
@@ -83,6 +87,30 @@ def inject_css():
     /* 表格 */
     [data-testid="stDataFrame"] { border:1px solid #242B38; border-radius:10px; overflow:hidden; }
 
+    /* 响应式表格：PC 表格 / 手机折叠卡片（同一份数据，CSS 切换） */
+    .rt { margin: 10px 0 16px; }
+    .rt-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+    .rt-table th { background:#1A202C; color:#8B98A9; font-weight:550; text-align:left;
+                   padding:9px 12px; border-bottom:1px solid #242B38; white-space:nowrap; }
+    .rt-table td { padding:8px 12px; border-bottom:1px solid #202633; color:#C9D4E2; }
+    .rt-table tbody tr:hover { background:rgba(79,142,247,.05); }
+    .rt-table td.rt-num { text-align:right; font-variant-numeric:tabular-nums; }
+    .rt-cards { display:none; }
+    .rt-card { background:#161B25; border:1px solid #242B38; border-radius:10px; margin-bottom:8px; overflow:hidden; }
+    .rt-card summary { list-style:none; cursor:pointer; padding:12px 14px; display:flex;
+                       justify-content:space-between; align-items:center; gap:10px;
+                       font-size:.9rem; font-weight:550; color:#E6EDF3; }
+    .rt-card summary::-webkit-details-marker { display:none; }
+    .rt-card summary::after { content:'▾'; color:#8B98A9; font-size:.78rem; transition:transform .16s; }
+    .rt-card[open] summary::after { transform:rotate(180deg); }
+    .rt-card-body { padding:2px 14px 10px; border-top:1px solid #242B38; }
+    .rt-field { display:flex; justify-content:space-between; align-items:flex-start; gap:14px;
+                padding:8px 0; border-bottom:1px dashed #242B38; font-size:.84rem; }
+    .rt-field:last-child { border-bottom:none; }
+    .rt-key { color:#8B98A9; flex-shrink:0; }
+    .rt-val { color:#E6EDF3; text-align:right; word-break:break-word; font-variant-numeric:tabular-nums; }
+    .rt-more { font-size:.75rem; color:#8B98A9; text-align:center; padding:6px 0 10px; }
+
     /* 按钮微调 */
     .stButton>button { border-radius:8px; font-weight:550; }
 
@@ -108,6 +136,9 @@ def inject_css():
       /* 表格可横向滚动，不再挤压变形 */
       [data-testid="stDataFrame"] { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
       [data-testid="stDataFrame"] > div { min-width: max-content; }
+      /* 响应式表格：宽表转为可点开的折叠卡片，消除横向滑动 */
+      .rt-table { display: none !important; }
+      .rt-cards { display: block !important; }
       /* KPI / 卡片网格：窄屏两列，超窄一列 */
       .kpi-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 8px !important; }
       .kpi { padding: 12px 13px !important; }
@@ -382,3 +413,92 @@ def mobile_hint():
       @media (max-width: 768px) { .mobile-only { display:block !important; } }
     </style>
     """, unsafe_allow_html=True)
+
+
+def responsive_table(df, *, title_col: str | None = None, max_rows: int = 300,
+                     key: str = "rt", download_name: str | None = None):
+    """响应式表格：PC 端显示原表格，手机端（≤768px）自动变成可点开的折叠卡片。
+
+    - 每行卡片以「标签：值」纵向排列，无需横向滑动。
+    - 同一份数据渲染两次，由 CSS 控制显隐，不依赖 JS 回传视口宽度。
+    - 若 DataFrame 带业务索引（如 set_index("科目")），索引会自动还原为第一列。
+
+    参数：
+        df: 要展示的 DataFrame（建议由调用方先格式化好字符串）。
+        title_col: 手机卡片的标题列，默认第一列。
+        max_rows: 手机端最多渲染的卡片数，超出部分提示下载。
+        key: 生成 details 分组名，同一表格传唯一值。
+        download_name: 传入后额外渲染 CSV 下载按钮。
+    """
+    import streamlit as st
+
+    if df is None or len(df) == 0:
+        st.caption("暂无数据")
+        return
+
+    d = df.copy()
+    if not isinstance(d.index, pd.RangeIndex) or d.index.name:
+        d = d.reset_index()
+    cols = [str(c) for c in d.columns]
+    if not cols:
+        st.caption("暂无数据")
+        return
+
+    title = title_col if title_col in cols else cols[0]
+
+    def esc(v) -> str:
+        if v is None:
+            return "—"
+        if isinstance(v, float) and v != v:
+            return "—"
+        return _html.escape(str(v), quote=True)
+
+    # 数字列识别：用于 PC 端右对齐。已格式化为 "1.2亿" / "12.3%" 的字符串也识别。
+    num_pat = _re_tbl.compile(r"^[+-]?[\d,]+(?:\.\d+)?(?:%|亿|万|倍|天|次|元)?$")
+    def is_num_col(c) -> bool:
+        vals = [str(x).strip() for x in d[c].tolist()
+                if x is not None and str(x).strip() not in ("", "—", "nan", "NaN", "None")]
+        if not vals:
+            return False
+        return sum(bool(num_pat.match(v)) for v in vals) / len(vals) >= 0.6
+    num_cols = {c: is_num_col(c) for c in cols}
+
+    total = len(d)
+    shown = d.head(max_rows)
+
+    # PC 端：普通表格
+    head = "".join(f"<th>{esc(c)}</th>" for c in cols)
+    body = []
+    for _, r in shown.iterrows():
+        tds = []
+        for c in cols:
+            cls = " class='rt-num'" if num_cols[c] else ""
+            tds.append(f"<td{cls}>{esc(r[c])}</td>")
+        body.append(f"<tr>{''.join(tds)}</tr>")
+    table_html = f"<table class='rt-table'><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+
+    # 手机端：每行一个可展开卡片
+    uid = _re_tbl.sub(r"[^A-Za-z0-9_-]", "", key) or "rt"
+    cards = []
+    for _, r in shown.iterrows():
+        fields = "".join(
+            f"<div class='rt-field'><span class='rt-key'>{esc(c)}</span>"
+            f"<span class='rt-val'>{esc(r[c])}</span></div>"
+            for c in cols if c != title
+        )
+        cards.append(
+            f"<details class='rt-card' name='rt-{uid}'>"
+            f"<summary><span class='rt-card-title'>{esc(r[title])}</span></summary>"
+            f"<div class='rt-card-body'>{fields}</div></details>"
+        )
+    more = (f"<div class='rt-more'>仅显示前 {max_rows} 条（共 {total} 条），完整数据请下载</div>"
+            if total > max_rows else "")
+
+    st.markdown(
+        f"<div class='rt'>{table_html}<div class='rt-cards'>{''.join(cards)}{more}</div></div>",
+        unsafe_allow_html=True,
+    )
+
+    if download_name:
+        st.download_button("下载完整 CSV", d.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=download_name, use_container_width=True)

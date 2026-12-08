@@ -8,7 +8,8 @@ import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-from theme import brand, kpi_row, style_plot, badge, ACCENT, TEAL, AMBER, UP, DOWN, MUTED, SECTOR_COLORS, fmt_money
+from theme import (brand, kpi_row, style_plot, badge, responsive_table,
+                   ACCENT, TEAL, AMBER, UP, DOWN, MUTED, SECTOR_COLORS, fmt_money)
 from storage.db import init_db, read_facts
 from pipeline.normalize import load_yaml
 from metrics.engine import build_wide, add_yoy, compute
@@ -123,7 +124,7 @@ with tabs[1]:
             if v is not None:
                 expense_data.append({"项目": name, "占收入": _pct(v)})
         if expense_data:
-            st.dataframe(pd.DataFrame(expense_data), use_container_width=True)
+            responsive_table(pd.DataFrame(expense_data), title_col="项目", key="pano_expense")
     else:
         st.info("数据不足")
 
@@ -254,7 +255,7 @@ with tabs[5]:
     view["revenue_yoy"] = view["revenue_yoy"].map(_pct)
     view["net_income_yoy"] = view["net_income_yoy"].map(_pct)
     view.columns = ["报告期", "营业收入", "净利润", "营收同比", "净利同比"]
-    st.dataframe(view.set_index("报告期"), use_container_width=True)
+    responsive_table(view, title_col="报告期", key="pano_growth")
 
     # CAGR
     if len(annual) >= 5:
@@ -330,7 +331,7 @@ with tabs[8]:
     detail = full_detail_table(entity, report_choice)
     if not detail.empty:
         fmt_detail = detail.map(safe_money)
-        st.dataframe(fmt_detail, use_container_width=True)
+        responsive_table(fmt_detail, key=f"pano_detail_{report_choice}")
         st.download_button("下载明细 CSV", detail.to_csv().encode("utf-8-sig"),
                            file_name=f"{entity}_{report_choice}_明细.csv")
     else:
@@ -368,7 +369,7 @@ with tabs[9]:
                     view[col] = view[col].map(safe_money)
                 view["变动率"] = view["变动率"].map(safe_signed_pct)
                 view["占营收比"] = view["占营收比"].map(safe_pct)
-                st.dataframe(view.set_index("科目"), use_container_width=True)
+                responsive_table(view, title_col="科目", key=f"pano_p2p_{report}")
 
 # ===== 11. 同行定位 =====
 with tabs[10]:
@@ -412,5 +413,5 @@ with tabs[10]:
         for col in ["本主体", "同行中位数", "同行最高", "同行最低"]:
             pv[col] = pv[col].map(lambda x: f"{x*100:.1f}%" if abs(x) < 10 else f"{x:.2f}")
         pv["百分位"] = pv["百分位"].map(lambda x: f"{x:.0f}%")
-        st.dataframe(pv.set_index("指标"), use_container_width=True)
+        responsive_table(pv, title_col="指标", key="pano_peer")
         st.caption("百分位越高表示该指标在同行中越靠前；负债率越低越好（已反向计算）")

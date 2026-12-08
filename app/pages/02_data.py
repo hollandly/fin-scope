@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import pandas as pd
 import streamlit as st
 
-from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint
+from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint, responsive_table
 from storage.db import (init_db, connect, upsert_facts, upsert_entities, read_facts)
 from collectors import a_share, hk_share, internal
 from pipeline.normalize import ACCOUNTS
@@ -86,7 +86,8 @@ with tab2:
         tmp.write_bytes(uploaded.getvalue())
         try:
             f = internal.fetch(str(tmp))
-            st.dataframe(f.head(10), use_container_width=True)
+            responsive_table(f.head(10), title_col="account" if "account" in f.columns else None,
+                             key="import_preview")
             if st.button("确认导入", type="primary"):
                 upsert_facts(f)
                 upsert_entities([{"entity_id": "SELF", "name": "自有公司", "source": "internal",
@@ -115,14 +116,14 @@ with tab3:
             periods = sorted(g["period"].unique())
             rows.append({"主体": eid, "报告期数": len(periods), "最新报告期": periods[-1] if periods else "—",
                          "科目覆盖": f"{len(present)}/{len(standard)}", "缺失科目": "、".join(missing[:6]) + ("…" if len(missing) > 6 else "")})
-        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+        responsive_table(pd.DataFrame(rows), title_col="主体", key="dq_quality")
 
         st.subheader("异常数值检测")
         bad = facts[(facts["value"].abs() > 1e14) | (facts["value"].isna())]
         if bad.empty:
             st.markdown(badge("未发现异常数值", "ok"), unsafe_allow_html=True)
         else:
-            st.dataframe(bad.head(20), use_container_width=True)
+            responsive_table(bad.head(20), title_col="account", key="dq_bad")
     panel_end()
 
 # ---- 科目映射 ----
@@ -132,11 +133,11 @@ with tab4:
         with st.expander(f"{src} （{len(ACCOUNTS.get(src, {}) or {})} 条映射）"):
             m = ACCOUNTS.get(src, {}) or {}
             if m:
-                st.dataframe(pd.DataFrame([{"原始科目": k, "标准科目": v} for k, v in m.items()]),
-                             use_container_width=True)
+                responsive_table(pd.DataFrame([{"原始科目": k, "标准科目": v} for k, v in m.items()]),
+                                 title_col="原始科目", key=f"map_{src}")
             else:
                 st.caption("暂无映射，请在 config/accounts.yaml 的 internal 段补充")
     st.subheader("标准科目清单")
-    st.dataframe(pd.DataFrame([{"标准科目": k, "名称": v} for k, v in ACCOUNTS["standard_accounts"].items()]),
-                 use_container_width=True)
+    responsive_table(pd.DataFrame([{"标准科目": k, "名称": v} for k, v in ACCOUNTS["standard_accounts"].items()]),
+                     title_col="标准科目", key="map_standard")
     panel_end()
