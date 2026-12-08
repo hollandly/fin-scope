@@ -18,13 +18,13 @@ init_db()
 PAGES_DIR = Path(__file__).parent / "pages"
 
 pg = st.navigation([
+    st.Page(PAGES_DIR / "02_data.py", title="数据管理", icon=":material/database:"),
     st.Page(PAGES_DIR / "01_overview.py", title="总览", icon=":material/dashboard:"),
     st.Page(PAGES_DIR / "11_diagnosis.py", title="智能诊断", icon=":material/psychology:"),
     st.Page(PAGES_DIR / "14_financial_review.py", title="财务分析", icon=":material/analytics:"),
     st.Page(PAGES_DIR / "12_deep_report.py", title="深度解读", icon=":material/description:"),
     st.Page(PAGES_DIR / "13_grandpa.py", title="说给爷爷听", icon=":material/forum:"),
     st.Page(PAGES_DIR / "10_panorama.py", title="公司全景", icon=":material/insights:"),
-    st.Page(PAGES_DIR / "02_data.py", title="数据管理", icon=":material/database:"),
     st.Page(PAGES_DIR / "03_trends.py", title="趋势分析", icon=":material/trending_up:"),
     st.Page(PAGES_DIR / "04_peers.py", title="同行对比", icon=":material/groups:"),
     st.Page(PAGES_DIR / "05_dupont.py", title="杜邦分解", icon=":material/account_tree:"),
