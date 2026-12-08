@@ -94,5 +94,28 @@ hk_share:
   Purchase of property, plant and equipment: capex
   购置物业厂房及设备: capex
 
+  # 东方财富港股财报（AkShare 1.20+ 返回的实际简体科目名）
+  营业额: revenue
+  毛利: gross_profit
+  销售及分销费用: selling_expense
+  行政开支: admin_expense
+  经营溢利: operating_profit
+  除税前溢利: total_profit
+  股东应占溢利: net_income
+  除税后溢利: net_income
+  融资成本: finance_expense
+  存货: inventory
+  应收帐款: accounts_receivable
+  现金及等价物: cash
+  流动资产合计: current_assets
+  总资产: total_assets
+  流动负债合计: current_liabilities
+  总负债: total_liabilities
+  总权益: total_equity
+  股东权益: total_equity
+  经营业务现金净额: operating_cash_flow
+  经营产生现金: operating_cash_flow
+  购建固定资产: capex
+
 # 自有财务 Excel 科目映射（用户按自己的账目科目补充）
 internal: {}
