@@ -9,7 +9,7 @@ import streamlit as st
 from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint, responsive_table, company_card
 from storage.db import (init_db, connect, upsert_facts, upsert_entities, read_facts,
                         upsert_profile, read_profile)
-from collectors import a_share, hk_share, internal, company
+from collectors import a_share, hk_share, internal, company, demo
 from pipeline.normalize import ACCOUNTS
 
 init_db()
@@ -35,6 +35,31 @@ tab1, tab2, tab3, tab4 = st.tabs(["采集数据", "导入自有财务", "数据�
 
 # ---- 采集 ----
 with tab1:
+    # 示例数据兜底：云端行情接口常被限流，提供一键体验
+    with st.expander("🤖 抓不到数据？先加载示例数据体验完整分析", expanded=False):
+        st.caption("内置贵州茅台、腾讯控股的真实财报样例（公开数据）。仅用于演示，不构成投资建议。")
+        demo_items = demo.available()
+        if demo_items:
+            st.markdown("　".join(f"- {d['name']}（{d['entity_id']}）" for d in demo_items))
+        if st.button("一键加载示例数据", type="secondary", key="load_demo"):
+            df = demo.load_facts()
+            if df.empty:
+                st.error("示例数据包缺失，请检查 data/sample 目录")
+            else:
+                upsert_facts(df)
+                for key, prof in demo.load_profiles().items():
+                    if not prof:
+                        continue
+                    upsert_profile(prof)
+                    upsert_entities([{"entity_id": key, "name": prof.get("name") or key,
+                                      "source": prof.get("market", "a_share"),
+                                      "currency": "CNY" if prof.get("market") == "a_share" else "HKD",
+                                      "industry": prof.get("industry")}])
+                st.cache_data.clear()
+                st.success(f"已加载 {len(df)} 条示例事实，去「总览」就能看到完整分析。")
+                st.rerun()
+
+    st.divider()
     panel("A 股采集", "输入公司中文名或代码均可。数据来自 AkShare 新浪财报。")
 
     def pick_target(query: str, market: str, key_prefix: str, default: str):
