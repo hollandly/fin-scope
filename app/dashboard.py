@@ -7,7 +7,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(APP_DIR))
 
 import streamlit as st
-from theme import inject_css
+from theme import inject_css, logo_data_uri
 from storage.db import init_db
 
 st.set_page_config(page_title="FinScope 财报分析", page_icon="📊", layout="wide",
@@ -47,9 +47,13 @@ with st.sidebar:
 pg.run()
 
 # 全局页脚：所有页面末端统一显示
-st.markdown("""
+_logo = logo_data_uri()
+_logo_html = (f'<img src="{_logo}" alt="hollandly" '
+              f'style="width:20px;height:20px;object-fit:contain;opacity:.8;'
+              f'margin-right:8px;vertical-align:middle">') if _logo else ""
+st.markdown(f"""
 <div style="margin-top:48px;padding:18px 0 10px;border-top:1px solid #242B38;
             text-align:center;color:#6E7B8E;font-size:.8rem;letter-spacing:.02em">
-  著作人：hollandly
+  {_logo_html}<span style="vertical-align:middle">著作人：hollandly</span>
 </div>
 """, unsafe_allow_html=True)

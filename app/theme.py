@@ -64,9 +64,10 @@ def inject_css():
                        pointer-events:none; }
     .brand-mark-v3 { position:relative; z-index:1; width:42px; height:42px; border-radius:11px; flex-shrink:0;
                      display:flex; align-items:center; justify-content:center;
-                     background:linear-gradient(135deg,#5B9BF8 0%,#4F8EF7 42%,#8B5CF6 100%);
-                     box-shadow:0 6px 18px rgba(79,142,247,.26), inset 0 1px 0 rgba(255,255,255,.24); }
-    .brand-mark-v3 svg { width:24px; height:24px; display:block; }
+                     background:linear-gradient(135deg,#F7F9FF 0%,#E6EBFF 100%);
+                     border:1px solid rgba(90,70,220,.22);
+                     box-shadow:0 5px 16px rgba(80,60,200,.24), inset 0 1px 0 rgba(255,255,255,.9); }
+    .brand-mark-v3 img { width:27px; height:27px; object-fit:contain; display:block; }
     .brand-info { position:relative; z-index:1; min-width:0; }
     .brand-title-v3 { font-size:1.12rem; font-weight:680; letter-spacing:-.015em; color:#F0F5FF;
                       display:flex; align-items:baseline; gap:7px; white-space:nowrap; }
@@ -196,7 +197,7 @@ def inject_css():
       .brand-v3 { padding: 11px 13px !important; margin-bottom: 16px !important;
                   gap: 11px !important; border-radius: 12px !important; }
       .brand-mark-v3 { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
-      .brand-mark-v3 svg { width: 20px !important; height: 20px !important; }
+      .brand-mark-v3 img { width: 23px !important; height: 23px !important; }
       .brand-title-v3 { font-size: .98rem !important; gap: 5px !important; }
       .brand-sub-v3 { font-size: .68rem !important; gap: 5px !important; line-height: 1.4 !important; }
       /* 公司名片 */
@@ -222,20 +223,25 @@ def inject_css():
     st.markdown(css, unsafe_allow_html=True)
 
 
+def logo_data_uri() -> str:
+    """著作人 logo 的 base64 data URI，供品牌条与页脚复用。"""
+    import base64
+    from pathlib import Path
+    p = Path(__file__).parent / "assets" / "hollandly_logo.png"
+    if not p.exists():
+        return ""
+    return "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
+
+
 def brand():
-    """顶部品牌卡：渐变徽标 + 数据增长图标 + 精致排版。"""
+    """顶部品牌卡：著作人 logo + 精致排版。"""
     import streamlit as st
-    st.markdown("""
+    logo = logo_data_uri()
+    mark = (f'<img src="{logo}" alt="hollandly logo">' if logo else
+            '<span style="font-size:1.2rem;font-weight:700;color:#fff">H</span>')
+    st.markdown(f"""
     <div class="brand-v3">
-      <div class="brand-mark-v3">
-        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="3" y="14" width="4.2" height="6.5" rx="1.4" fill="white" fill-opacity="0.55"/>
-          <rect x="9.9" y="10" width="4.2" height="10.5" rx="1.4" fill="white" fill-opacity="0.78"/>
-          <rect x="16.8" y="6" width="4.2" height="14.5" rx="1.4" fill="white"/>
-          <path d="M17.2 4.2L19 2.4L20.8 4.2M19 2.4V6" stroke="white" stroke-width="1.4"
-                stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>
-        </svg>
-      </div>
+      <div class="brand-mark-v3">{mark}</div>
       <div class="brand-info">
         <div class="brand-title-v3">FinScope <span class="sep">·</span> 财报分析系统</div>
         <div class="brand-sub-v3">
