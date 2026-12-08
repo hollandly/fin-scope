@@ -45,3 +45,11 @@ with st.sidebar:
     st.caption(f"● 本地数据库 · {e} 个主体 · {n} 条事实")
 
 pg.run()
+
+# 全局页脚：所有页面末端统一显示
+st.markdown("""
+<div style="margin-top:48px;padding:18px 0 10px;border-top:1px solid #242B38;
+            text-align:center;color:#6E7B8E;font-size:.8rem;letter-spacing:.02em">
+  著作人：hollandly
+</div>
+""", unsafe_allow_html=True)
