@@ -59,6 +59,22 @@ def init_db():
         PRIMARY KEY (source, raw_account)
     );
 
+    -- 公司档案（中文名搜索后抓取，避免反复请求外部接口）
+    CREATE TABLE IF NOT EXISTS company_profiles (
+        entity_id   TEXT PRIMARY KEY,
+        name        TEXT,
+        market      TEXT,
+        industry    TEXT,
+        summary     TEXT,
+        business    TEXT,
+        listed_at   TEXT,
+        chairman    TEXT,
+        employees   TEXT,
+        website     TEXT,
+        extra       TEXT,
+        updated_at  TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
     -- AI 解读缓存
     CREATE TABLE IF NOT EXISTS ai_reviews (
         entity_id   TEXT NOT NULL,
@@ -82,6 +98,31 @@ def upsert_entities(rows: list[dict]):
     )
     conn.commit()
     conn.close()
+
+
+def upsert_profile(profile: dict):
+    """保存公司档案。"""
+    cols = ["entity_id", "name", "market", "industry", "summary", "business",
+            "listed_at", "chairman", "employees", "website", "extra"]
+    row = {c: profile.get(c, "") or "" for c in cols}
+    conn = connect()
+    conn.execute(
+        f"INSERT INTO company_profiles({','.join(cols)}) VALUES({','.join(':'+c for c in cols)}) "
+        "ON CONFLICT(entity_id) DO UPDATE SET " + ",".join(f"{c}=excluded.{c}" for c in cols[1:])
+        + ", updated_at=CURRENT_TIMESTAMP",
+        row,
+    )
+    conn.commit()
+    conn.close()
+
+
+def read_profile(entity_id: str) -> dict | None:
+    conn = connect()
+    cur = conn.execute("SELECT * FROM company_profiles WHERE entity_id=?", (entity_id,))
+    cols = [d[0] for d in cur.description]
+    r = cur.fetchone()
+    conn.close()
+    return dict(zip(cols, r)) if r else None
 
 
 def upsert_facts(df: pd.DataFrame):

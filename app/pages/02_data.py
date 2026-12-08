@@ -6,9 +6,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import pandas as pd
 import streamlit as st
 
-from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint, responsive_table
-from storage.db import (init_db, connect, upsert_facts, upsert_entities, read_facts)
-from collectors import a_share, hk_share, internal
+from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint, responsive_table, company_card
+from storage.db import (init_db, connect, upsert_facts, upsert_entities, read_facts,
+                        upsert_profile, read_profile)
+from collectors import a_share, hk_share, internal, company
 from pipeline.normalize import ACCOUNTS
 
 init_db()
@@ -34,47 +35,88 @@ tab1, tab2, tab3, tab4 = st.tabs(["采集数据", "导入自有财务", "数据�
 
 # ---- 采集 ----
 with tab1:
-    panel("A 股采集", "支持单只或批量（逗号分隔）。数据来自 AkShare 新浪财报。")
-    col1, col2 = st.columns([3, 1])
-    codes = col1.text_input("股票代码", value="600519", help="多个代码用逗号分隔，如 600519,000858")
-    if col2.button("抓取并入库", type="primary", use_container_width=True):
-        code_list = [c.strip() for c in codes.split(",") if c.strip()]
+    panel("A 股采集", "输入公司中文名或代码均可。数据来自 AkShare 新浪财报。")
+
+    def pick_target(query: str, market: str, key_prefix: str, default: str):
+        """输入代码或中文名，返回 (代码, 显示名)。"""
+        q = (query or "").strip()
+        if not q:
+            return default, default
+        if "," in q or q.isdigit():
+            return q, q
+        with st.spinner("正在查找公司…"):
+            hits = company.search(q, market, limit=6)
+        if hits:
+            labels = [f"{h['name']} · {h['code']}" for h in hits]
+            picked = st.selectbox("匹配到这些公司，选一个", labels, key=f"{key_prefix}_pick")
+            return hits[labels.index(picked)]["code"], picked
+        st.caption(f"没找到同名公司，将按代码「{q}」尝试抓取")
+        return q, q
+
+    a_query = st.text_input("公司名称或股票代码", value="贵州茅台",
+                            help="支持中文名，如「贵州茅台」「宁德时代」；多个代码用逗号分隔",
+                            key="a_query")
+    a_code, a_label = pick_target(a_query, "a_share", "a", "600519")
+    c1, c2 = st.columns([3, 1])
+    c1.caption(f"将抓取：**{a_label}**")
+    if c2.button("抓取并入库", type="primary", use_container_width=True):
+        code_list = [c.strip() for c in a_code.split(",") if c.strip()]
         total = 0
+        profiles = []
         prog = st.progress(0)
         for i, code in enumerate(code_list):
-            with st.spinner(f"抓取 {code} ..."):
+            with st.spinner(f"抓取 {code} 财务数据…"):
                 try:
                     f = a_share.fetch(code)
                     if f.empty:
                         st.warning(f"{code}: 未抓到数据")
                     else:
                         upsert_facts(f)
-                        upsert_entities([a_share.fetch_entity(code)])
+                        prof = company.fetch_profile(code, "a_share")
+                        upsert_profile(prof)
+                        upsert_entities([{"entity_id": code, "name": prof["name"],
+                                          "source": "a_share", "currency": "CNY",
+                                          "industry": prof["industry"]}])
+                        profiles.append(prof)
                         total += len(f)
                         st.success(f"{code}: 入库 {len(f)} 条")
                 except Exception as e:
                     st.error(f"{code}: {e}")
             prog.progress((i + 1) / len(code_list))
         st.cache_data.clear()
-        st.info(f"合计入库 {total} 条")
+        if profiles:
+            st.session_state["last_profile"] = profiles[-1]
+            st.caption("下面先认识这家公司，再看财务分析。")
+            company_card(profiles[-1])
 
     st.divider()
-    panel("港股采集", "港股以年报/中报为主，自动按配置汇率折算为人民币。")
+    panel("港股采集", "支持中文名或 5 位代码，按配置汇率折算为人民币。")
+    hk_query = st.text_input("公司名称或港股代码", value="腾讯控股",
+                             help="支持中文名，如「腾讯控股」「阿里巴巴」", key="hk_query")
+    hk_code, hk_label = pick_target(hk_query, "hk_share", "hk", "00700")
     c1, c2 = st.columns([3, 1])
-    hk = c1.text_input("港股代码", value="00700", help="5 位代码，如 00700")
+    c1.caption(f"将抓取：**{hk_label}**")
     if c2.button("抓取港股", use_container_width=True):
-        with st.spinner("抓取中..."):
+        with st.spinner("抓取港股财务数据…"):
             try:
-                f = hk_share.fetch(hk.strip())
+                f = hk_share.fetch(hk_code)
                 if f.empty:
                     st.warning("未抓到数据，接口可能变动，详见控制台")
                 else:
                     upsert_facts(f)
-                    upsert_entities([hk_share.fetch_entity(hk.strip())])
+                    prof = company.fetch_profile(hk_code, "hk_share")
+                    upsert_profile(prof)
+                    upsert_entities([{"entity_id": hk_code, "name": prof["name"],
+                                      "source": "hk_share", "currency": "HKD",
+                                      "industry": prof["industry"]}])
                     st.success(f"入库 {len(f)} 条")
                     st.cache_data.clear()
+                    st.session_state["last_profile"] = prof
+                    st.caption("下面先认识这家公司，再看财务分析。")
+                    company_card(prof)
             except Exception as e:
                 st.error(f"失败: {e}")
+
     panel_end()
 
 # ---- 导入 ----

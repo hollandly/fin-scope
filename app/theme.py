@@ -86,6 +86,25 @@ def inject_css():
     .kpi-delta { font-size:.76rem; font-weight:500; }
     .up { color:#E5484D; } .down { color:#30A46C; } .flat { color:#8B98A9; }
 
+    /* 公司名片 */
+    .co-card { position:relative; background:linear-gradient(135deg,#161B25,#121722);
+               border:1px solid #2A3444; border-radius:14px; padding:20px 22px; margin:14px 0 18px; overflow:hidden; }
+    .co-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+                       background:linear-gradient(180deg,#4F8EF7,#8B5CF6); }
+    .co-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .co-name { font-size:1.2rem; font-weight:680; color:#F0F5FF; letter-spacing:-.01em; }
+    .co-code { font-size:.8rem; color:#8B98A9; margin-top:4px; font-variant-numeric:tabular-nums; }
+    .co-tags { display:flex; gap:6px; flex-wrap:wrap; }
+    .co-tag { padding:4px 10px; border-radius:20px; font-size:.72rem;
+              background:rgba(79,142,247,.12); color:#8FB8FF; border:1px solid rgba(79,142,247,.25); }
+    .co-tag.purple { background:rgba(139,92,246,.12); color:#B79BFF; border-color:rgba(139,92,246,.25); }
+    .co-desc { margin-top:15px; font-size:.9rem; line-height:1.85; color:#C9D4E2; }
+    .co-label { font-size:.75rem; color:#8B98A9; letter-spacing:.04em; margin:16px 0 8px; font-weight:600; }
+    .co-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+    .co-meta-item { background:#121722; border:1px solid #242B38; border-radius:9px; padding:10px 12px; }
+    .co-meta-k { font-size:.7rem; color:#8B98A9; }
+    .co-meta-v { font-size:.88rem; color:#E6EDF3; margin-top:4px; font-weight:550; word-break:break-all; }
+
     /* 状态徽章 */
     .badge { display:inline-block; padding:3px 9px; border-radius:20px; font-size:.72rem; font-weight:550; }
     .badge-ok { background:rgba(48,164,108,.14); color:#30A46C; }
@@ -180,6 +199,11 @@ def inject_css():
       .brand-mark-v3 svg { width: 20px !important; height: 20px !important; }
       .brand-title-v3 { font-size: .98rem !important; gap: 5px !important; }
       .brand-sub-v3 { font-size: .68rem !important; gap: 5px !important; line-height: 1.4 !important; }
+      /* 公司名片 */
+      .co-card { padding: 15px 16px !important; border-radius: 12px !important; }
+      .co-name { font-size: 1.05rem !important; }
+      .co-desc { font-size: .86rem !important; line-height: 1.75 !important; }
+      .co-meta { grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 8px !important; }
       /* 页脚 */
       .grandpa-wrap p, .grandpa-wrap li { font-size: 1rem !important; line-height: 1.8 !important; }
       /* 按钮更宽更好点 */
@@ -449,6 +473,49 @@ def mobile_hint():
       @media (max-width: 768px) { .mobile-only { display:block !important; } }
     </style>
     """, unsafe_allow_html=True)
+
+
+def company_card(profile: dict, *, max_chars: int = 320):
+    """公司名片：先讲清楚这家公司是干什么的，再看财务数据。"""
+    import streamlit as st
+
+    if not profile:
+        return
+    esc = lambda v: _html.escape(str(v or ""), quote=True)
+    name = esc(profile.get("name") or profile.get("entity_id"))
+    code = esc(profile.get("entity_id"))
+    market = {"a_share": "A 股", "hk_share": "港股", "internal": "自有财务"}.get(
+        profile.get("market"), profile.get("market", ""))
+    industry = esc(profile.get("industry"))
+
+    tags = [f'<span class="co-tag">{esc(market)}</span>']
+    if industry:
+        tags.append(f'<span class="co-tag purple">{industry}</span>')
+
+    summary = str(profile.get("summary") or profile.get("business") or "").strip()
+    if len(summary) > max_chars:
+        summary = summary[:max_chars].rstrip("，。、,;；") + "……"
+    desc = (f'<div class="co-label">这家公司是做什么的</div>'
+            f'<div class="co-desc">{esc(summary)}</div>') if summary else ""
+
+    metas = [
+        ("上市 / 成立", profile.get("listed_at")),
+        ("负责人", profile.get("chairman")),
+        ("员工人数", profile.get("employees")),
+        ("官方网站", profile.get("website")),
+    ]
+    meta_html = "".join(
+        f'<div class="co-meta-item"><div class="co-meta-k">{esc(k)}</div>'
+        f'<div class="co-meta-v">{esc(v) if v else "—"}</div></div>'
+        for k, v in metas if v
+    )
+    meta_block = f'<div class="co-label">基本档案</div><div class="co-meta">{meta_html}</div>' if meta_html else ""
+
+    st.markdown(f'''<div class="co-card">
+      <div class="co-head">
+        <div><div class="co-name">{name}</div><div class="co-code">代码 {code}</div></div>
+        <div class="co-tags">{''.join(tags)}</div>
+      </div>{desc}{meta_block}</div>''', unsafe_allow_html=True)
 
 
 def responsive_table(df, *, title_col: str | None = None, max_rows: int = 300,

@@ -9,9 +9,10 @@ import streamlit as st
 import plotly.graph_objects as go
 
 from theme import (inject_css_v2, hero, dash_row, section, verdict, score_bar,
-                   brand, style_plot, fmt_pct, fmt_money, fmt_num,
+                   brand, panel, company_card, style_plot, fmt_pct, fmt_money, fmt_num,
                    UP, DOWN, ACCENT, TEAL, AMBER)
-from storage.db import init_db, read_facts
+from storage.db import init_db, read_facts, read_profile, upsert_profile
+from collectors import company
 from pipeline.normalize import load_yaml
 from metrics.engine import build_wide, add_yoy, compute, detect_anomalies
 from metrics.health import score_all, grade
@@ -34,8 +35,13 @@ wide = compute(add_yoy(build_wide(facts)))
 # ---------- 主体选择 ----------
 c1, c2 = st.columns([2, 1])
 entities = sorted(wide["entity_id"].unique())
+entity_labels = {}
+for eid in entities:
+    p = read_profile(eid)
+    entity_labels[eid] = f"{p['name']}（{eid}）" if p and p.get("name") else eid
 with c1:
-    entity = st.selectbox("选择主体", entities, key="ov_entity")
+    picked_label = st.selectbox("选择主体", [entity_labels[e] for e in entities], key="ov_entity_label")
+    entity = next(e for e in entities if entity_labels[e] == picked_label)
 with c2:
     sub_all = wide[wide["entity_id"] == entity].sort_values("period")
     periods = sub_all["period"].tolist()
@@ -44,8 +50,24 @@ with c2:
 row = sub_all[sub_all["period"] == period].iloc[0]
 annual = sub_all[sub_all["period"].str.endswith("12-31")]
 
+# ---------- 公司档案 ----------
+source = facts.loc[facts["entity_id"] == entity, "source"].iloc[0] if "source" in facts.columns else ""
+market = "hk_share" if source == "hk_share" else "a_share" if source == "a_share" else None
+prof = read_profile(entity)
+if market and (not prof or not prof.get("summary")):
+    with st.spinner("正在补全公司档案…"):
+        prof = company.fetch_profile(entity, market)
+        upsert_profile(prof)
+        prof = read_profile(entity)
+
 # ---------- 顶部标题 ----------
-hero(f"{entity} · {period} 财报总览", "一页看懂经营全貌 · 数据驱动，无需外部 AI")
+display_name = prof["name"] if prof and prof.get("name") else entity
+hero(f"{display_name} · {period} 财报总览", "先认识公司，再看数字 · 数据驱动，无需外部 AI")
+
+# ---------- 公司名片：先讲清楚这家公司是做什么的 ----------
+if prof:
+    panel("先认识这家公司", "业务与基本情况 · 看懂数字之前先看懂生意")
+    company_card(prof)
 
 def _dir(key):
     v = row.get(f"{key}__yoy_diff")
