@@ -8,6 +8,8 @@
 """
 import pandas as pd
 
+from metrics.business_story import describe
+
 
 def _v(row, key):
     if row is None:
@@ -41,11 +43,13 @@ def _annual(history):
     return a if not a.empty else history.sort_values("period")
 
 
-def build_grandpa_report(entity, period, row, history) -> dict:
-    """生成一份老爷爷也能听懂的解读。"""
+def build_grandpa_report(entity, period, row, history, story=None) -> dict:
+    """生成一份老爷爷也能听懂的解读。story 为企业画像，缺省时按名称推断。"""
     out = []
     add = out.append
     sections = []
+    story = story or describe({"name": entity})
+    goods, kind = story["goods"], story["kind"]
 
     # 关键数（先取好，后面反复用）
     rev = _v(row, "revenue")
@@ -72,6 +76,8 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     # ============ 开场 ============
     add(f"# 说给爷爷听的大白话：{entity} 这家公司")
     add("")
+    add(f"先跟您交代清楚：这是 **{story['shop']}**。{story['plain']}")
+    add("")
     add(f"爷爷，我把 {period} 这期的账本翻来覆去看了几遍，现在用咱们过日子的说法，"
         "一桩一桩讲给您听。您就当我是村头那个念过几年书的孙子，坐您旁边给您念叨。")
     add("")
@@ -96,15 +102,14 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     add("## 二、这家是靠啥挣钱的？\n")
     if gm is not None:
         if gm >= 0.5:
-            kind = ("卖的东西利润很厚。就好比您家酿的酒，一斤粮食酿出来能卖好几个价——"
-                    "别人愿意多掏钱买，说明这东西有独门手艺或者名气大。")
+            margin_note = "这生意利润厚，说明它有独门手艺或者名气大。"
         elif gm >= 0.25:
-            kind = ("卖东西挣的是个中等差价。就像开杂货铺，进货价和卖价之间有点赚头，"
-                    "不算暴利，但踏踏实实。")
+            margin_note = "这门生意挣的是个中等差价，不算暴利，但踏踏实实。"
         else:
-            kind = ("卖东西挣的差价很薄，全靠量大、走得快。就像卖白菜，一斤就挣那么几分钱，"
-                    "得靠多卖才能挣钱。")
-        add(f"人家卖 100 块钱的货，光成本就花掉 {100-gm*100:.0f} 块，剩下 **{gm*100:.0f} 块**是它自己的。{kind}")
+            margin_note = "这门生意挣的差价薄，全靠量大、走得快。"
+        add(f"这是{kind}。{story['plain']}它卖 100 块钱的{goods}，"
+            f"光成本就花掉 {100-gm*100:.0f} 块，剩下 **{gm*100:.0f} 块**是它自己的。{margin_note}")
+        add(f"要比较，就拿{story['peers']}比——同一个行当的买卖，才有可比性。")
     if sell is not None and sell >= 0.1:
         add(f"它一年还花 **{_pct(sell,0)} 块**（每 100 块收入里）在招揽客人上——就像铺子门口发传单、打广告，"
             "肯花这个钱，说明生意靠的是名气和人头熟。")
@@ -119,7 +124,7 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     sections.append("挣了多少剩多少")
     add("## 三、一年下来，挣了多少、兜里剩多少？\n")
     if rev is not None:
-        add(f"这一期卖货总共收了 **{_money(rev)}**。这是毛收入，还没扣开销呢。")
+        add(f"这一期{story['money']}一共是 **{_money(rev)}**。这是毛收入，还没扣开销呢。")
     if ni is not None and rev is not None and rev != 0:
         left = _pct(ni/rev, 1) if nm is None else _pct(nm, 1)
         add(f"把进货钱、伙计工钱、水电房租、税，该扣的全扣掉，最后真正落袋 **{_money(ni)}**——"
@@ -149,7 +154,8 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     # ============ 四、真钱还是白条 ============
     sections.append("真钱还是白条")
     add("## 四、赚的是真钱，还是一张白条？\n")
-    add("这一条最要紧。账上记着赚了钱不算数，得看兜里真没真收到现钱。")
+    add(f"这一条最要紧。账上记着赚了钱不算数，得看兜里真没真收到现钱。"
+        f"对{kind}来说，{story['receivable']}")
     if cq is not None:
         if cq >= 1.2:
             cash_judge = ("赚的钱不光全收回来了，还把往年别人欠的账也要回来一些——"
@@ -165,7 +171,7 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     if cfo is not None:
         add(f"光靠做买卖，这一年净流进兜里 **{_money(cfo)}** 现钱——这是它自己挣来的活钱。")
     if capex is not None:
-        add(f"它还花了 **{_money(capex)}** 添置家当（盖房子、买机器）。")
+        add(f"它还花了 **{_money(capex)}** 添置家当。{story['capex']}")
     if fcf is not None:
         if fcf > 0:
             add(f"把添家当的钱也扣掉，手里还能剩下 **{_money(fcf)}**——"
@@ -204,19 +210,20 @@ def build_grandpa_report(entity, period, row, history) -> dict:
             roe_judge = "这本事一般，钱搁它手里生钱慢，还不如存个稳妥的地方。"
         add(f"再说说它替主人家挣钱的本事：您要是掏 100 块给它当本钱，"
             f"一年能给您挣回 **{_pct(roe,0)} 块**。{roe_judge}")
+    add(f"看这些数，记得拿{story['peers']}比一比，别跟别的行当硬比。")
     add("")
 
     # ============ 六、货和欠条 ============
     sections.append("货和欠条")
     add("## 六、货压得多不多？别人欠账要得回来吗？\n")
+    add(f"对{kind}来说，{story['inventory']}")
     if inv_days is not None:
         if inv_days >= 180:
-            inv_judge = ("货在仓库里要搁好几个月甚至好几年才卖得掉。"
-                         "要是酒、陈皮这类越放越值钱的东西，那是好事；要是时髦货，放久了就不值钱了。")
+            inv_judge = story["inventory_warn"]
         elif inv_days >= 90:
-            inv_judge = "货得放上两三个月才卖得动，不算快。"
+            inv_judge = "这行当里两三个月才算走得动，不算快。"
         else:
-            inv_judge = "货进来了很快就卖掉，说明东西好卖、不压手。"
+            inv_judge = "东西进来了很快就转出去，说明好卖、不压手。"
         add(f"它仓库里的货，平均要 **{inv_days:.0f} 天**才能卖完一遍。{inv_judge}")
     if ar_days is not None:
         if ar_days <= 45:
@@ -245,7 +252,7 @@ def build_grandpa_report(entity, period, row, history) -> dict:
     if dr is not None and dr > 0.7:
         warn.append("**欠的外债偏多。** 遇到年景不好，还钱压力会压过来。")
     if inv_days is not None and inv_days > 365:
-        warn.append("**货压得太久。** 得看清这些货放久了会不会不值钱。")
+        warn.append(f"**货压得太久。** {story['inventory_warn']}")
     if ar_days is not None and ar_days > 120:
         warn.append("**欠款收得慢。** 钱老在外头飘着，手里就紧。")
     if fcf is not None and fcf < 0:
@@ -294,9 +301,9 @@ def build_grandpa_report(entity, period, row, history) -> dict:
         watch.append("**欠账别越滚越多**——借的钱多了，年景一变就难受。")
     if gm_diff is not None and gm_diff < -0.02:
         watch.append("**卖货的差价别再薄了**——东西不值钱了，挣头就没了。")
-    watch.append("**东西好不好卖、欠条收不收得回**——这是买卖人的本分，稳住就没事。")
+    watch.append(f"**{story['watch']}**——这是{kind}的本分，稳住就没事。")
     if not watch:
-        watch = ["**东西好不好卖、欠条收不收得回**——这是买卖人的本分，稳住就没事。"]
+        watch = [f"**{story['watch']}**——这是{kind}的本分，稳住就没事。"]
     for i, w in enumerate(watch[:5], 1):
         add(f"{i}. {w}")
     add("")
@@ -310,5 +317,6 @@ def build_grandpa_report(entity, period, row, history) -> dict:
         "markdown": markdown,
         "sections": sections,
         "meta": {"entity": entity, "period": period, "score": score,
-                 "attitude": attitude, "rev": rev, "ni": ni, "roe": roe, "cq": cq, "dr": dr},
+                 "attitude": attitude, "rev": rev, "ni": ni, "roe": roe, "cq": cq, "dr": dr,
+                 "story": story},
     }

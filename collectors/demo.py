@@ -15,7 +15,8 @@ def load_facts() -> pd.DataFrame:
     p = SAMPLE_DIR / "demo_facts.json"
     if not p.exists():
         return pd.DataFrame()
-    return pd.read_json(p)
+    # 港股代码必须保留前导 0（00700），否则读成 700 会和公司档案对不上
+    return pd.read_json(p, dtype={"entity_id": str})
 
 
 def load_profiles() -> dict:
