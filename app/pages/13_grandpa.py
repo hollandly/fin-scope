@@ -184,7 +184,7 @@ story_card("⚠️", "有没有啥要留个心眼的？", "我把账本翻了一
 if warn:
     verdict("要留神的地方：" + "；".join(warn), "warn")
 else:
-    story_tip(f"往后多留意：**{story['watch']}**——这是{kind}的本分。")
+    story_tip(f"往后多留意：**{story['watch']}**——对{kind}来说，这是本分。")
 
 # ===== 8. 交个底 =====
 attitude = rep["meta"]["attitude"]
@@ -196,7 +196,7 @@ watch = []
 if cq is not None and cq < 1: watch.append("**钱能不能收回来**——账上赚的多不算，兜里进钱才算真本事。")
 if rev_yoy is not None and ni_yoy is not None and rev_yoy>0 and ni_yoy<0: watch.append("**开销别涨太猛**——买卖大了，钱得跟着多剩。")
 if dr is not None and dr > 0.5: watch.append("**欠账别越滚越多**——借钱多了，年景一变就难受。")
-watch.append(f"**{story['watch']}**——这是{kind}的本分，稳住就没事。")
+watch.append(f"**{story['watch']}**——对{kind}来说，稳住就没事。")
 story_card("🤝", "最后，给爷爷交个底", "往后盯住这几样就够了",
            "；".join(f"{i}. {w}" for i, w in enumerate(watch[:5], 1)))
 verdict(attitude + " " + follow, tone8)

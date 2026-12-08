@@ -301,9 +301,9 @@ def build_grandpa_report(entity, period, row, history, story=None) -> dict:
         watch.append("**欠账别越滚越多**——借的钱多了，年景一变就难受。")
     if gm_diff is not None and gm_diff < -0.02:
         watch.append("**卖货的差价别再薄了**——东西不值钱了，挣头就没了。")
-    watch.append(f"**{story['watch']}**——这是{kind}的本分，稳住就没事。")
+    watch.append(f"**{story['watch']}**——对{kind}来说，稳住就没事。")
     if not watch:
-        watch = [f"**{story['watch']}**——这是{kind}的本分，稳住就没事。"]
+        watch = [f"**{story['watch']}**——对{kind}来说，稳住就没事。"]
     for i, w in enumerate(watch[:5], 1):
         add(f"{i}. {w}")
     add("")
