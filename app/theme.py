@@ -224,13 +224,17 @@ def inject_css():
 
 
 def logo_data_uri() -> str:
-    """著作人 logo 的 base64 data URI，供品牌条与页脚复用。"""
+    """著作人 logo 的 base64 data URI（SVG 矢量图，任意尺寸清晰），供品牌条与页脚复用。"""
     import base64
     from pathlib import Path
-    p = Path(__file__).parent / "assets" / "hollandly_logo.png"
-    if not p.exists():
-        return ""
-    return "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
+    assets = Path(__file__).parent / "assets"
+    svg = assets / "hollandly_logo.svg"
+    if svg.exists():
+        return "data:image/svg+xml;base64," + base64.b64encode(svg.read_bytes()).decode("ascii")
+    png = assets / "hollandly_logo.png"
+    if png.exists():
+        return "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii")
+    return ""
 
 
 def brand():
