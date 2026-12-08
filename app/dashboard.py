@@ -11,7 +11,7 @@ from theme import inject_css
 from storage.db import init_db
 
 st.set_page_config(page_title="FinScope 财报分析", page_icon="📊", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="collapsed")
 inject_css()
 init_db()
 

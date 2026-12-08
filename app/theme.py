@@ -85,6 +85,60 @@ def inject_css():
 
     /* 按钮微调 */
     .stButton>button { border-radius:8px; font-weight:550; }
+
+    /* ================= 移动端响应式 ================= */
+    @media (max-width: 768px) {
+      /* 主内容区内边距收紧 */
+      .block-container { padding: 1rem 1.1rem 4rem !important; max-width: 100% !important; }
+      /* 标题字号下调 */
+      h1 { font-size: 1.45rem !important; }
+      h2 { font-size: 1.15rem !important; margin-top: 1.2rem !important; }
+      h3 { font-size: 1rem !important; }
+      /* Streamlit 列在窄屏堆叠：让列容器换行，每列占满宽 */
+      [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 0.6rem !important; }
+      [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+        flex: 1 1 100% !important; min-width: 100% !important; width: 100% !important;
+      }
+      /* 但 2 项以内的紧凑列（如选择器）保持并排，避免过长 */
+      [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(2):last-child)
+        > [data-testid="stColumn"] { flex: 1 1 calc(50% - 0.3rem) !important; min-width: 0 !important; width: auto !important; }
+      /* 图表容器自适应 */
+      .js-plotly-plot, .plotly-graph-div { width: 100% !important; }
+      .js-plotly-plot .plotly .main-svg { max-width: 100%; }
+      /* 表格可横向滚动，不再挤压变形 */
+      [data-testid="stDataFrame"] { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+      [data-testid="stDataFrame"] > div { min-width: max-content; }
+      /* KPI / 卡片网格：窄屏两列，超窄一列 */
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 8px !important; }
+      .kpi { padding: 12px 13px !important; }
+      .kpi-value { font-size: 1.3rem !important; }
+      /* 指标卡 */
+      .dash-card { padding: 14px 15px !important; }
+      .dash-value { font-size: 1.35rem !important; }
+      .dash-score { font-size: 2.2rem !important; }
+      /* 故事卡 / 数字块 */
+      .story-card { padding: 16px 17px !important; }
+      .story-head { gap: 10px !important; }
+      .story-icon { width: 38px; height: 38px; font-size: 20px !important; }
+      .story-title { font-size: 1.02rem !important; }
+      .big-num { font-size: 1.6rem !important; }
+      /* 品牌条：图标不被挤压，副标题换行 */
+      .brand { padding-bottom: 12px !important; margin-bottom: 14px !important; gap: 9px !important; }
+      .brand-mark { flex-shrink: 0 !important; width: 32px !important; height: 32px !important; }
+      .brand-title { font-size: .98rem !important; }
+      .brand-sub { font-size: .68rem !important; line-height: 1.4 !important; }
+      /* 页脚 */
+      .grandpa-wrap p, .grandpa-wrap li { font-size: 1rem !important; line-height: 1.8 !important; }
+      /* 按钮更宽更好点 */
+      .stButton>button { min-height: 42px; }
+    }
+    @media (max-width: 480px) {
+      .block-container { padding-left: 0.8rem !important; padding-right: 0.8rem !important; }
+      .kpi-grid { grid-template-columns: 1fr 1fr !important; }
+      [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(3))
+        > [data-testid="stColumn"] { flex: 1 1 100% !important; min-width: 100% !important; }
+      .hero-title { font-size: 1.35rem !important; }
+    }
     </style>
     """
     import streamlit as st
@@ -201,6 +255,24 @@ def inject_css_v2():
     .story-tip { background:rgba(245,165,36,.09); border:1px solid rgba(245,165,36,.22); border-radius:9px;
                  padding:12px 16px; font-size:.9rem; color:#E8C98A; line-height:1.7; margin-top:14px; }
     .story-tip b { color:#F5A524; }
+
+    /* ---- 移动端：v2 组件自适应 ---- */
+    @media (max-width: 768px) {
+      .dash-card { padding: 14px 15px !important; }
+      .dash-value { font-size: 1.35rem !important; }
+      .dash-score { font-size: 2.1rem !important; }
+      .hero-title { font-size: 1.35rem !important; }
+      .verdict-text { font-size: .9rem !important; }
+      .story-card { padding: 16px 17px !important; }
+      .story-head { gap: 10px !important; }
+      .story-icon { width: 38px; height: 38px; font-size: 20px !important; }
+      .story-title { font-size: 1.02rem !important; }
+      .story-lead, .story-text { font-size: .9rem !important; }
+      .big-num { font-size: 1.6rem !important; }
+      .num-card { padding: 12px 8px !important; }
+      .num-label { font-size: .72rem !important; }
+      .metric-row { font-size: .78rem !important; }
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -293,3 +365,20 @@ def story_tip(text: str):
     """暖色提示条：给长辈的叮嘱/结论。"""
     import streamlit as st
     st.markdown(f'<div class="story-tip">💡 {_rich(text)}</div>', unsafe_allow_html=True)
+
+
+# ===== 移动端辅助 =====
+def mobile_hint():
+    """在页面顶部注入一段提示（仅手机可见）：告诉用户列已自动堆叠。
+    纯 CSS 控制显示，无需 JS 回传视口宽度。
+    """
+    import streamlit as st
+    st.markdown("""
+    <div class="mobile-only" style="display:none;font-size:.78rem;color:#8B98A9;
+         padding:8px 12px;background:rgba(79,142,247,.08);border-radius:8px;margin-bottom:12px">
+      📱 已切换为手机布局，多列内容已自动改为上下排列。
+    </div>
+    <style>
+      @media (max-width: 768px) { .mobile-only { display:block !important; } }
+    </style>
+    """, unsafe_allow_html=True)

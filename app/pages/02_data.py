@@ -6,13 +6,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import pandas as pd
 import streamlit as st
 
-from theme import brand, badge, kpi_row, panel, panel_end
+from theme import brand, badge, kpi_row, panel, panel_end, mobile_hint
 from storage.db import (init_db, connect, upsert_facts, upsert_entities, read_facts)
 from collectors import a_share, hk_share, internal
 from pipeline.normalize import ACCOUNTS
 
 init_db()
 brand()
+mobile_hint()
 st.header("数据管理")
 
 # 数据源状态
