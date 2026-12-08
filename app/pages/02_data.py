@@ -69,7 +69,8 @@ with tab1:
                 try:
                     f = a_share.fetch(code)
                     if f.empty:
-                        st.warning(f"{code}: 未抓到数据")
+                        detail = a_share.LAST_ERROR or "报表接口返回空数据（可能被限流或代码有误）"
+                        st.warning(f"{code}: 未抓到数据 —— {detail}")
                     else:
                         upsert_facts(f)
                         prof = company.fetch_profile(code, "a_share")
@@ -101,7 +102,8 @@ with tab1:
             try:
                 f = hk_share.fetch(hk_code)
                 if f.empty:
-                    st.warning("未抓到数据，接口可能变动，详见控制台")
+                    detail = hk_share.LAST_ERROR or "报表接口返回空数据（可能被限流或代码有误）"
+                    st.warning(f"未抓到数据 —— {detail}")
                 else:
                     upsert_facts(f)
                     prof = company.fetch_profile(hk_code, "hk_share")

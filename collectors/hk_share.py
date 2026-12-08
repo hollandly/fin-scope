@@ -1,4 +1,5 @@
 """港股采集器：AkShare 东方财富港股财务报表。港股以年报为主，币种多为 HKD。"""
+import inspect
 import re
 
 import pandas as pd
@@ -10,16 +11,35 @@ except ImportError:
 
 from pipeline.normalize import normalize_facts
 
+LAST_ERROR = ""
+
+
+def _call_report(code: str, indicator: str) -> pd.DataFrame:
+    """兼容 AkShare 新旧签名，并返回可读错误。"""
+    global LAST_ERROR
+    fn = ak.stock_financial_hk_report_em
+    params = inspect.signature(fn).parameters
+    try:
+        if "period" in params:  # 1.20+
+            return fn(symbol=code, indicator=indicator, period="年度")
+        if "stock" in params:   # 旧版
+            return fn(stock=code, symbol=indicator, indicator="年度")
+        return fn(code, indicator, "年度")
+    except Exception as e:
+        LAST_ERROR = f"{type(e).__name__}: {e}"
+        raise
+
 
 def fetch(code: str) -> pd.DataFrame:
     """code 为 5 位港股代码，如 00700。"""
+    global LAST_ERROR
+    LAST_ERROR = ""
     if ak is None:
         raise RuntimeError("akshare 未安装")
     frames = []
     for indicator in ["资产负债表", "利润表", "现金流量表"]:
         try:
-            # AkShare 1.20+ 签名：symbol=股票代码, indicator=报表名, period=年度/报告期
-            df = ak.stock_financial_hk_report_em(symbol=code, indicator=indicator, period="年度")
+            df = _call_report(code, indicator)
         except Exception as e:
             print(f"[warn] HK {code} {indicator}: {e}")
             continue

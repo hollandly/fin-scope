@@ -1,4 +1,5 @@
 """A 股采集器：AkShare 三大报表（新浪源），统一报告期为累计口径。"""
+import inspect
 import re
 import pandas as pd
 
@@ -20,8 +21,29 @@ def _sina_symbol(code: str) -> str:
     return ("sh" if code.startswith("6") else "sz") + code
 
 
+LAST_ERROR = ""
+
+
+def _call_report(symbol: str, rpt: str) -> pd.DataFrame:
+    """兼容 AkShare 新旧签名。"""
+    global LAST_ERROR
+    fn = ak.stock_financial_report_sina
+    params = inspect.signature(fn).parameters
+    try:
+        if "symbol" in params:
+            return fn(symbol=symbol, indicator=rpt)
+        if "stock" in params:
+            return fn(stock=symbol, indicator=rpt)
+        return fn(symbol, rpt)
+    except Exception as e:
+        LAST_ERROR = f"{type(e).__name__}: {e}"
+        raise
+
+
 def fetch(code: str, years: int = 5) -> pd.DataFrame:
     """抓取一只 A 股近 N 年的三大报表，返回统一事实表。"""
+    global LAST_ERROR
+    LAST_ERROR = ""
     if ak is None:
         raise RuntimeError("akshare 未安装，请先 pip install -r requirements.txt")
 
@@ -29,7 +51,7 @@ def fetch(code: str, years: int = 5) -> pd.DataFrame:
     frames = []
     for rpt in REPORTS:
         try:
-            df = ak.stock_financial_report_sina(symbol=symbol, indicator=rpt)
+            df = _call_report(symbol, rpt)
         except Exception as e:
             print(f"[warn] {code} {rpt} 抓取失败: {e}")
             continue
