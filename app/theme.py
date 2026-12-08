@@ -51,12 +51,31 @@ def inject_css():
     [data-testid="stSidebar"] { background: #121722; border-right: 1px solid #242B38; }
     [data-testid="stSidebar"] .stRadio label { font-size: .92rem; }
 
-    /* 顶部品牌条 */
-    .brand { display:flex; align-items:center; gap:12px; padding: 4px 0 18px; border-bottom:1px solid #242B38; margin-bottom: 20px; }
-    .brand-mark { width:34px; height:34px; border-radius:9px; background:linear-gradient(135deg,#4F8EF7,#8B5CF6);
-                  display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; color:#fff; }
-    .brand-title { font-size:1.05rem; font-weight:650; letter-spacing:-.01em; }
-    .brand-sub { font-size:.72rem; color:#8B98A9; margin-top:1px; }
+    /* 顶部品牌条（v3：精致渐变品牌卡） */
+    .brand-v3 { position:relative; display:flex; align-items:center; gap:14px;
+                padding:14px 18px; margin-bottom:22px; border-radius:14px;
+                border:1px solid rgba(79,142,247,.20);
+                background:linear-gradient(110deg,rgba(79,142,247,.11) 0%,rgba(139,92,246,.07) 46%,rgba(22,27,37,.28) 100%);
+                overflow:hidden; }
+    .brand-v3::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+                        background:linear-gradient(180deg,#4F8EF7,#8B5CF6); }
+    .brand-v3::after { content:''; position:absolute; right:-46px; top:-68px; width:190px; height:190px;
+                       border-radius:50%; background:radial-gradient(circle,rgba(139,92,246,.17),transparent 70%);
+                       pointer-events:none; }
+    .brand-mark-v3 { position:relative; z-index:1; width:42px; height:42px; border-radius:11px; flex-shrink:0;
+                     display:flex; align-items:center; justify-content:center;
+                     background:linear-gradient(135deg,#5B9BF8 0%,#4F8EF7 42%,#8B5CF6 100%);
+                     box-shadow:0 6px 18px rgba(79,142,247,.26), inset 0 1px 0 rgba(255,255,255,.24); }
+    .brand-mark-v3 svg { width:24px; height:24px; display:block; }
+    .brand-info { position:relative; z-index:1; min-width:0; }
+    .brand-title-v3 { font-size:1.12rem; font-weight:680; letter-spacing:-.015em; color:#F0F5FF;
+                      display:flex; align-items:baseline; gap:7px; white-space:nowrap; }
+    .brand-title-v3 .sep { color:#4F8EF7; font-weight:700; }
+    .brand-sub-v3 { margin-top:5px; font-size:.74rem; color:#93A2B8; letter-spacing:.02em;
+                    display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+    .brand-online { width:5px; height:5px; border-radius:50%; background:#12A594;
+                    box-shadow:0 0 8px rgba(18,165,148,.65); flex-shrink:0; }
+    .brand-divider { width:1px; height:11px; background:#3A4557; margin:0 2px; }
 
     /* 指标卡片 */
     .kpi-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin: 14px 0 22px; }
@@ -117,7 +136,8 @@ def inject_css():
     /* ================= 移动端响应式 ================= */
     @media (max-width: 768px) {
       /* 主内容区内边距收紧 */
-      .block-container { padding: 1rem 1.1rem 4rem !important; max-width: 100% !important; }
+      /* 顶部留出 Streamlit 工具栏（约 60px）高度，避免品牌卡被压住 */
+      .block-container { padding: 3.8rem 1.1rem 4rem !important; max-width: 100% !important; }
       /* 标题字号下调 */
       h1 { font-size: 1.45rem !important; }
       h2 { font-size: 1.15rem !important; margin-top: 1.2rem !important; }
@@ -153,11 +173,13 @@ def inject_css():
       .story-icon { width: 38px; height: 38px; font-size: 20px !important; }
       .story-title { font-size: 1.02rem !important; }
       .big-num { font-size: 1.6rem !important; }
-      /* 品牌条：图标不被挤压，副标题换行 */
-      .brand { padding-bottom: 12px !important; margin-bottom: 14px !important; gap: 9px !important; }
-      .brand-mark { flex-shrink: 0 !important; width: 32px !important; height: 32px !important; }
-      .brand-title { font-size: .98rem !important; }
-      .brand-sub { font-size: .68rem !important; line-height: 1.4 !important; }
+      /* 品牌条：更紧凑，副标题允许换行，图标不被挤压 */
+      .brand-v3 { padding: 11px 13px !important; margin-bottom: 16px !important;
+                  gap: 11px !important; border-radius: 12px !important; }
+      .brand-mark-v3 { width: 36px !important; height: 36px !important; border-radius: 9px !important; }
+      .brand-mark-v3 svg { width: 20px !important; height: 20px !important; }
+      .brand-title-v3 { font-size: .98rem !important; gap: 5px !important; }
+      .brand-sub-v3 { font-size: .68rem !important; gap: 5px !important; line-height: 1.4 !important; }
       /* 页脚 */
       .grandpa-wrap p, .grandpa-wrap li { font-size: 1rem !important; line-height: 1.8 !important; }
       /* 按钮更宽更好点 */
@@ -177,12 +199,26 @@ def inject_css():
 
 
 def brand():
+    """顶部品牌卡：渐变徽标 + 数据增长图标 + 精致排版。"""
     import streamlit as st
     st.markdown("""
-    <div class="brand">
-      <div class="brand-mark">F</div>
-      <div><div class="brand-title">FinScope · 财报分析系统</div>
-      <div class="brand-sub">A股 · 港股 · 自有财务　|　本地研究终端</div></div>
+    <div class="brand-v3">
+      <div class="brand-mark-v3">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="14" width="4.2" height="6.5" rx="1.4" fill="white" fill-opacity="0.55"/>
+          <rect x="9.9" y="10" width="4.2" height="10.5" rx="1.4" fill="white" fill-opacity="0.78"/>
+          <rect x="16.8" y="6" width="4.2" height="14.5" rx="1.4" fill="white"/>
+          <path d="M17.2 4.2L19 2.4L20.8 4.2M19 2.4V6" stroke="white" stroke-width="1.4"
+                stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>
+        </svg>
+      </div>
+      <div class="brand-info">
+        <div class="brand-title-v3">FinScope <span class="sep">·</span> 财报分析系统</div>
+        <div class="brand-sub-v3">
+          <span class="brand-online"></span><span>A股 · 港股 · 自有财务</span>
+          <span class="brand-divider"></span><span>本地研究终端</span>
+        </div>
+      </div>
     </div>""", unsafe_allow_html=True)
 
 
