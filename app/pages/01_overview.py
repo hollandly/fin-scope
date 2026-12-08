@@ -26,8 +26,7 @@ brand()
 facts = read_facts()
 if facts.empty:
     st.info("数据库还是空的。先去「数据管理」抓取 A 股/港股数据，或导入自有财务 Excel，回来就能看到分析。")
-    if st.button("→ 去数据管理采集数据", type="primary", key="ov_goto_data"):
-        st.switch_page("app/pages/02_data.py")
+    st.link_button("→ 去数据管理采集数据", "/", type="primary", use_container_width=False)
     st.stop()
 
 wide = compute(add_yoy(build_wide(facts)))

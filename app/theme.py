@@ -238,19 +238,36 @@ def logo_data_uri() -> str:
 
 
 def brand():
-    """顶部品牌卡：著作人 logo + 精致排版。"""
+    """顶部品牌卡：著作人 logo + 精致排版。
+
+    样式全部内联，避免云端 Streamlit 版本差异导致全局 CSS 注入失效时版式崩掉。
+    """
     import streamlit as st
     logo = logo_data_uri()
-    mark = (f'<img src="{logo}" alt="hollandly logo">' if logo else
+    mark = (f'<img src="{logo}" alt="hollandly logo" '
+            f'style="width:27px;height:27px;object-fit:contain;display:block">' if logo else
             '<span style="font-size:1.2rem;font-weight:700;color:#fff">H</span>')
     st.markdown(f"""
-    <div class="brand-v3">
-      <div class="brand-mark-v3">{mark}</div>
-      <div class="brand-info">
-        <div class="brand-title-v3">FinScope <span class="sep">·</span> 财报分析系统</div>
-        <div class="brand-sub-v3">
-          <span class="brand-online"></span><span>A股 · 港股 · 自有财务</span>
-          <span class="brand-divider"></span><span>本地研究终端</span>
+    <div class="brand-v3" style="position:relative;display:flex;align-items:center;gap:14px;
+         padding:14px 18px;margin-bottom:22px;border-radius:14px;overflow:hidden;
+         border:1px solid rgba(79,142,247,.20);
+         background:linear-gradient(110deg,rgba(79,142,247,.11) 0%,rgba(139,92,246,.07) 46%,rgba(22,27,37,.28) 100%)">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:3px;
+                  background:linear-gradient(180deg,#4F8EF7,#8B5CF6)"></div>
+      <div class="brand-mark-v3" style="position:relative;width:42px;height:42px;flex-shrink:0;
+           border-radius:11px;display:flex;align-items:center;justify-content:center;
+           background:linear-gradient(135deg,#F7F9FF 0%,#E6EBFF 100%);
+           border:1px solid rgba(90,70,220,.22);
+           box-shadow:0 5px 16px rgba(80,60,200,.24)">{mark}</div>
+      <div style="position:relative;min-width:0">
+        <div style="font-size:1.12rem;font-weight:680;letter-spacing:-.015em;color:#F0F5FF;
+                    white-space:nowrap">FinScope <span style="color:#4F8EF7;font-weight:700">·</span> 财报分析系统</div>
+        <div style="margin-top:5px;font-size:.74rem;color:#93A2B8;letter-spacing:.02em;
+                    display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+          <span style="width:5px;height:5px;border-radius:50%;background:#12A594;flex-shrink:0"></span>
+          <span>A股 · 港股 · 自有财务</span>
+          <span style="width:1px;height:11px;background:#3A4557;margin:0 2px"></span>
+          <span>本地研究终端</span>
         </div>
       </div>
     </div>""", unsafe_allow_html=True)
