@@ -14,6 +14,7 @@ from metrics.advice import build_advice
 from metrics.detail import top_movers
 from metrics.percentile import relative_position, find_group
 from metrics.health import score_all, grade
+from metrics.investment_verdict import assess, to_markdown as invest_markdown
 from ai.plain_report import fmt, DIMENSIONS
 
 
@@ -53,7 +54,8 @@ def _md_table(headers, rows) -> str:
 
 
 def build_deep_report(entity_id: str, period: str, row: pd.Series,
-                      history: pd.DataFrame, snapshot: pd.DataFrame | None = None) -> dict:
+                      history: pd.DataFrame, snapshot: pd.DataFrame | None = None,
+                      market: str | None = None, profile: dict | None = None) -> dict:
     """生成完整深度解读报告。
     返回 {"markdown": str, "charts": {...}, "sections": [...]}。
     """
@@ -75,6 +77,8 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
     gtext, _ = grade(total) if total is not None and total == total else ("—", "")
     peer = relative_position(entity_id, snapshot) if snapshot is not None else pd.DataFrame()
     group_name, _ = find_group(entity_id)
+    invest = assess(row, history, market=market, profile=profile,
+                    signals=dims["manipulation"])
 
     out = []
     add = out.append
@@ -392,6 +396,10 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
         add(f"{n}. **钱是不是真的**：每赚 1 块账面利润，实际收回 {cq:.2f} 块现金，"
             f"{'是实打实的钱' if cq >= 1 else '含金量还得再看看'}。")
     add("")
+
+    # ===== 18. 投资结论（仅 A股 / 港股） =====
+    sections.append("投资结论")
+    add(invest_markdown(invest))
     add("---")
     add("*本报告由规则引擎基于财报数据自动生成，所有数字来自数据库计算，仅用于学习研究，不构成投资建议。*")
 
@@ -411,7 +419,8 @@ def build_deep_report(entity_id: str, period: str, row: pd.Series,
     return {"markdown": markdown, "charts": charts, "sections": sections,
             "advice": advice,
             "meta": {"entity": entity_id, "period": period, "total": total,
-                     "grade": gtext, "bm": bm['name'], "risk": risk['level']}}
+                     "grade": gtext, "bm": bm['name'], "risk": risk['level'],
+                     "invest": invest}}
 
 
 def _format_metric(r) -> str:

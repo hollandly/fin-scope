@@ -43,8 +43,8 @@ def _annual(history):
     return a if not a.empty else history.sort_values("period")
 
 
-def build_grandpa_report(entity, period, row, history, story=None) -> dict:
-    """生成一份老爷爷也能听懂的解读。story 为企业画像，缺省时按名称推断。"""
+def build_grandpa_report(entity, period, row, history, story=None, invest=None) -> dict:
+    """生成一份老爷爷也能听懂的解读。story 为企业画像，invest 为上市投资结论。"""
     out = []
     add = out.append
     sections = []
@@ -309,6 +309,19 @@ def build_grandpa_report(entity, period, row, history, story=None) -> dict:
     add("")
     add(f"{follow}")
     add("")
+
+    # ============ 九、投资结论（仅 A股 / 港股） ============
+    if invest is not None and invest.get("listed"):
+        sections.append("投资结论")
+        add("## 九、最后说句实在话：值不值得投资？\n")
+        add(f"**爷爷，我把话挑明：{invest['short']}。** {invest['headline']}\n")
+        add(invest["grandpa"])
+        add("")
+        add("**真要投钱，先盯住这几样：**\n")
+        for i, c in enumerate(invest["plain_cautions"], 1):
+            add(f"{i}. {c}")
+        add("")
+        add("> " + invest["price_note"] + "\n")
     add("---")
     add("*这份念叨是照着账本上的数说的，图的明白，不做买卖的主意。爷爷您心里有个数就行。*")
 
@@ -318,5 +331,5 @@ def build_grandpa_report(entity, period, row, history, story=None) -> dict:
         "sections": sections,
         "meta": {"entity": entity, "period": period, "score": score,
                  "attitude": attitude, "rev": rev, "ni": ni, "roe": roe, "cq": cq, "dr": dr,
-                 "story": story},
+                 "story": story, "invest": invest},
     }

@@ -9,10 +9,11 @@ import plotly.graph_objects as go
 
 from theme import (inject_css_v2, brand, dash_row, section, verdict, style_plot, responsive_table,
                    ACCENT, TEAL, AMBER, UP, DOWN, MUTED)
-from storage.db import init_db, read_facts
+from storage.db import init_db, read_facts, read_profile
 from metrics.engine import build_wide, add_yoy, compute
 from metrics.financial_review import review
 from metrics.business_advice import build_business_advice
+from metrics.investment_verdict import assess
 
 init_db()
 inject_css_v2()
@@ -34,6 +35,8 @@ with c2:
     period = st.selectbox("报告期", list(reversed(sub["period"].tolist())), key="fr_period")
 
 row = sub[sub["period"] == period].iloc[0]
+profile = read_profile(entity) or {}
+invest = assess(row, sub, market=profile.get("market"), profile=profile)
 
 with st.spinner("正在进行财务指标综合分析…"):
     r = review(entity, period, row, sub)
@@ -48,8 +51,9 @@ dash_row([
      "sub": "五能力加权平均", "color": TEAL if (comp or 0) >= 70 else AMBER if (comp or 0) >= 50 else UP},
     {"label": "覆盖指标", "value": f"{len(r['panorama'])} 项", "sub": "五大能力维度", "color": ACCENT},
     {"label": "经营建议", "value": f"{ba['total']} 条", "sub": "五个改进方向", "color": "#8B5CF6"},
-    {"label": "优先补强", "value": "、".join(ba["priority_dims"][:1]) if ba["priority_dims"] else "—",
-     "sub": "最弱能力维度", "color": AMBER},
+    {"label": "投资结论", "value": invest["short"] if invest["listed"] else "自有财务",
+     "sub": f"财报质地 {invest['score']:.0f}/100" if invest["listed"] and invest.get("score") is not None else "不适用",
+     "color": TEAL if invest["tone"] == "good" else AMBER if invest["tone"] == "info" else UP},
 ])
 st.markdown("")
 
@@ -157,5 +161,23 @@ for direction, items in ba["advice"].items():
         st.markdown(f"- 预期：{it['effect']}。")
     st.markdown('</div>', unsafe_allow_html=True)
     st.markdown("")
+
+# ===== 7. 投资结论 =====
+section(7, "投资结论", "值不值得投资 · 投资时要注意什么")
+if invest["listed"]:
+    verdict(f"**明确结论：{invest['short']}**——{invest['headline']} {invest['price_note']}",
+            invest["tone"])
+    st.markdown("**支持这个结论的地方：**")
+    for x in invest["positives"]:
+        st.markdown(f"- {x}")
+    if invest["negatives"]:
+        st.markdown("**拖后腿的地方：**")
+        for x in invest["negatives"]:
+            st.markdown(f"- {x}")
+    st.markdown("**真要投资，先盯住这几样：**")
+    for x in invest["cautions"]:
+        st.markdown(f"- {x}")
+else:
+    st.info("当前主体是自有财务，不适用上市投资结论；上方经营建议即为本主体的行动清单。")
 
 st.caption("免责声明：以上分析基于历史财报数据的统计与规则计算，仅供学习研究，不构成投资建议。")

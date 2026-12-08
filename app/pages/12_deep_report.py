@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 
 from theme import (inject_css_v2, hero, dash_row, section, verdict, style_plot,
                    brand, ACCENT, TEAL, AMBER, UP, DOWN, MUTED)
-from storage.db import init_db, read_facts
+from storage.db import init_db, read_facts, read_profile
 from metrics.engine import build_wide, add_yoy, compute
 from metrics.percentile import peer_snapshot
 from ai.deep_report import build_deep_report
@@ -35,9 +35,11 @@ with c2:
     period = st.selectbox("报告期", list(reversed(sub["period"].tolist())), key="dr_period")
 
 row = sub[sub["period"] == period].iloc[0]
+profile = read_profile(entity) or {}
 
 with st.spinner("正在生成深度解读报告…"):
-    rep = build_deep_report(entity, period, row, sub, peer_snapshot())
+    rep = build_deep_report(entity, period, row, sub, peer_snapshot(),
+                            market=profile.get("market"), profile=profile)
     md = rep["markdown"]
     charts = rep["charts"]
     meta = rep["meta"]
@@ -46,10 +48,13 @@ hero(f"{entity} · 深度解读", f"{period}　|　{meta['bm']}　|　健康 {me
 
 # 关键结论四宫格
 risk_score = charts.get("_risk_score")
+iv = meta.get("invest") or {}
 dash_row([
     {"label": "综合健康", "value": f"{meta['total']:.0f}" if meta['total'] is not None and meta['total'] == meta['total'] else "—",
      "sub": f"评级 {meta['grade']}", "color": TEAL if meta['grade'] in ("优秀", "良好") else AMBER},
-    {"label": "商业模式", "value": meta['bm'].replace("生意", ""), "sub": "数据推断的生意类型", "color": ACCENT},
+    {"label": "投资结论", "value": iv.get("short", "—"),
+     "sub": f"财报质地 {iv['score']:.0f}/100" if iv.get("score") is not None else "数据不足",
+     "color": TEAL if iv.get("tone") == "good" else AMBER if iv.get("tone") == "info" else UP},
     {"label": "财务风险", "value": meta['risk'], "sub": "越低越安全", "color": DOWN if meta['risk'] in ("低风险", "中低风险") else UP},
     {"label": "报告篇幅", "value": f"{len(rep['sections'])} 章", "sub": f"约 {len(md)} 字", "color": "#8B5CF6"},
 ])
@@ -159,6 +164,7 @@ CHAPTERS = [
     ("十五、长期复利", None),
     ("十六、行动建议", "advice"),
     ("十七、小白总结", None),
+    ("十八、投资结论", None),
 ]
 
 # 按 ## 标题切分报告正文，按出现顺序与章节一一对应

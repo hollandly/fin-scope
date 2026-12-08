@@ -12,6 +12,7 @@ from theme import (brand, inject_css_v2, story_card, num_tiles, story_tip, verdi
 from storage.db import init_db, read_facts, read_profile
 from metrics.engine import build_wide, add_yoy, compute
 from metrics.business_story import describe
+from metrics.investment_verdict import assess
 from ai.grandpa_report import build_grandpa_report
 from ai.export_report import to_docx, to_html
 
@@ -58,7 +59,8 @@ profile = read_profile(entity) or {}
 story = describe(profile)
 company_name = str(profile.get("name") or entity)
 goods, kind = story["goods"], story["kind"]
-rep = build_grandpa_report(company_name, period, row, sub, story=story)
+invest = assess(row, sub, market=profile.get("market"), profile=profile)
+rep = build_grandpa_report(company_name, period, row, sub, story=story, invest=invest)
 md = rep["markdown"]
 
 # 取数
@@ -200,6 +202,18 @@ watch.append(f"**{story['watch']}**——对{kind}来说，稳住就没事。")
 story_card("🤝", "最后，给爷爷交个底", "往后盯住这几样就够了",
            "；".join(f"{i}. {w}" for i, w in enumerate(watch[:5], 1)))
 verdict(attitude + " " + follow, tone8)
+
+# ===== 9. 投资结论（仅 A股 / 港股） =====
+if invest["listed"]:
+    story_card("💹", f"{company_name}到底值不值得投资？", f"明确结论：{invest['short']}",
+               invest["grandpa"], color=TEAL if invest["tone"] == "good" else AMBER)
+    verdict(f"**投资结论：{invest['short']}**——{invest['headline']} {invest['price_note']}",
+            invest["tone"])
+    st.markdown("**真要投钱，先盯住这几样：**")
+    for c in invest["plain_cautions"]:
+        story_tip(c)
+else:
+    st.info("当前主体是自有财务，不做上市投资结论；这部分请看「财务分析」的经营建议。")
 
 st.markdown("")
 st.divider()

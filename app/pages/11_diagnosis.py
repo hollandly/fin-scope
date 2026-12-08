@@ -10,9 +10,10 @@ import plotly.graph_objects as go
 
 from theme import (brand, inject_css_v2, dash_row, section, verdict, score_bar,
                    style_plot, ACCENT, TEAL, AMBER, UP, DOWN, MUTED, fmt_pct, fmt_num)
-from storage.db import init_db, read_facts
+from storage.db import init_db, read_facts, read_profile
 from metrics.engine import build_wide, add_yoy, compute
 from metrics.model import diagnose, trend_forecast
+from metrics.investment_verdict import assess
 
 init_db()
 inject_css_v2()
@@ -35,7 +36,9 @@ with c2:
 
 row = sub[sub["period"] == period].iloc[0]
 annual = sub[sub["period"].str.endswith("12-31")]
+profile = read_profile(entity) or {}
 d = diagnose(entity, period, row, annual)
+invest = assess(row, sub, market=profile.get("market"), profile=profile)
 
 eq, risk, dup, growth = d["earnings_quality"], d["risk"], d["dupont"], d["growth"]
 
@@ -46,7 +49,9 @@ dash_row([
     {"label": "财务风险", "value": f"{risk['score']:.0f}" if risk['score'] else "—",
      "sub": risk['level'], "color": UP if (risk['score'] or 0) > 50 else DOWN},
     {"label": "成长质量", "value": growth.get("level", "—"), "sub": "营收 vs 利润匹配度", "color": ACCENT},
-    {"label": "诊断结论", "value": "已生成", "sub": f"{len(d)} 项分析", "color": AMBER},
+    {"label": "投资结论", "value": invest["short"] if invest["listed"] else "自有财务",
+     "sub": f"财报质地 {invest['score']:.0f}/100" if invest["listed"] and invest.get("score") is not None else "不适用",
+     "color": TEAL if invest["tone"] == "good" else AMBER if invest["tone"] == "info" else UP},
 ])
 
 # 1. 核心结论
@@ -129,5 +134,23 @@ if growth["ok"]:
     if growth["receivable_warning"]:
         st.warning("应收账款增速远超营收，增长质量存疑。")
     verdict(growth["verdict"], "warn" if growth["level"] in ("警惕", "危险") else "good")
+
+# 7. 投资结论
+section(7, "投资结论", "值不值得投资 · 投资时要注意什么")
+if invest["listed"]:
+    verdict(f"**明确结论：{invest['short']}**——{invest['headline']} {invest['price_note']}",
+            invest["tone"])
+    st.markdown("**支持这个结论的地方：**")
+    for x in invest["positives"]:
+        st.markdown(f"- {x}")
+    if invest["negatives"]:
+        st.markdown("**拖后腿的地方：**")
+        for x in invest["negatives"]:
+            st.markdown(f"- {x}")
+    st.markdown("**真要投资，先盯住这几样：**")
+    for x in invest["cautions"]:
+        st.markdown(f"- {x}")
+else:
+    st.info("当前主体为自有财务，不做上市投资结论；上述模型给出的是经营诊断。")
 
 st.caption("免责声明：以上模型基于历史财报数据的统计与规则计算，仅供学习研究，不构成投资建议。")
